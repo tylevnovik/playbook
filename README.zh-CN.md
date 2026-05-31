@@ -161,6 +161,14 @@ lib/
 
 ---
 
+## 未来路线图 / 待办事项 (Roadmap / TODO)
+
+- [ ] **大模型提示词缓存（Prompt Caching）友好型上下文重构**：
+  - 调整 `BuildPrompt` 的上下文拼接顺序，将最静态的核心设定（`System`）和历史摘要（`Summary`）前置，将频繁变动的动态世界书（`World Context`）和最近聊天记录（`Recent Messages`）后置，确保长文本对话的高缓存命中率（Cache Hit Rate），降低延迟与费用。
+  - 引入世界书条目防抖/锁死机制，防止短轮数内频繁插拔导致前缀失效。
+
+---
+
 ## 开源协议
 
 本项目基于 MIT 协议开源 - 详情请参阅 LICENSE 文件。

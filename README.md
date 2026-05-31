@@ -159,6 +159,14 @@ lib/
 
 ---
 
+## Roadmap / TODO
+
+- [ ] **Prompt Caching Friendly Context Refactoring**:
+  - Reorder the payload assembly in `BuildPrompt` by moving highly static layers (e.g., core `System` instructions and conversation `Summary`) to the absolute top, and placing frequently changing segments (e.g., dynamic `World Context` and `Recent Messages`) at the bottom. This ensures high Cache Hit Rates in long chats, reducing latency and cost.
+  - Implement a lock/debounce mechanism for matched World Book entries to prevent frequent context-prefix jitter.
+
+---
+
 ## License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
