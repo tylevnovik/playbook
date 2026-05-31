@@ -437,6 +437,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       AppConstants.keyThemeMode,
       AppConstants.keyLanguage,
       AppConstants.keyUsername,
+      AppConstants.keyUserDescription,
     ];
 
     final values = <String, String>{};

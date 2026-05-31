@@ -66,8 +66,8 @@ class OpenAiProvider implements LlmProvider {
     final stream = response.data.stream as Stream<List<int>>;
     String buffer = '';
 
-    await for (final chunk in stream) {
-      buffer += utf8.decode(chunk);
+    await for (final text in utf8.decoder.bind(stream)) {
+      buffer += text;
       final lines = buffer.split('\n');
       buffer = lines.removeLast();
 
@@ -94,26 +94,37 @@ class OpenAiProvider implements LlmProvider {
     List<Message> messages,
     List<MessageAttachment>? attachments,
   ) {
-    return messages.map((m) {
-      final msg = <String, dynamic>{
-        'role': m.role.name,
-        'content':
-            m.role == MessageRole.user &&
-                attachments != null &&
-                attachments.isNotEmpty
-            ? [
-                {'type': 'text', 'text': m.content},
-                ...attachments.map(
-                  (a) => {
-                    'type': 'image_url',
-                    'image_url': {'url': 'data:${a.mimeType};base64,${a.path}'},
-                  },
-                ),
-              ]
-            : m.content,
-      };
-      return msg;
-    }).toList();
+    final lastUserIndex = messages.lastIndexWhere(
+      (message) => message.role == MessageRole.user,
+    );
+    return [
+      for (var i = 0; i < messages.length; i++)
+        _formatMessage(messages[i], i == lastUserIndex ? attachments : null),
+    ];
+  }
+
+  Map<String, dynamic> _formatMessage(
+    Message m,
+    List<MessageAttachment>? attachments,
+  ) {
+    final msg = <String, dynamic>{
+      'role': m.role.name,
+      'content':
+          m.role == MessageRole.user &&
+              attachments != null &&
+              attachments.isNotEmpty
+          ? [
+              {'type': 'text', 'text': m.content},
+              ...attachments.map(
+                (a) => {
+                  'type': 'image_url',
+                  'image_url': {'url': 'data:${a.mimeType};base64,${a.path}'},
+                },
+              ),
+            ]
+          : m.content,
+    };
+    return msg;
   }
 
   String _baseUrl(LlmConfig config) {

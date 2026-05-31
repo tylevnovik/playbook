@@ -12,22 +12,22 @@ class AppConstants {
 
   // Provider defaults
   static const String defaultOpenaiBaseUrl = 'https://api.openai.com/v1';
-  static const String defaultOpenaiModel = 'gpt-5.5';
-  static const int defaultOpenaiContextTokens = 1050000;
-  static const int defaultOpenaiMaxResponseTokens = 1000;
+  static const String defaultOpenaiModel = 'gpt-4.1-mini';
+  static const int defaultOpenaiContextTokens = 1047576;
+  static const int defaultOpenaiMaxResponseTokens = 32768;
 
   static const String defaultAnthropicBaseUrl = 'https://api.anthropic.com/v1';
-  static const String defaultAnthropicModel = 'claude-opus-4-7';
+  static const String defaultAnthropicModel = 'claude-sonnet-4-6';
   static const int defaultAnthropicContextTokens = 1000000;
-  static const int defaultAnthropicMaxResponseTokens = 1000;
+  static const int defaultAnthropicMaxResponseTokens = 64000;
 
   static const String defaultGeminiBaseUrl =
       'https://generativelanguage.googleapis.com/v1beta';
   static const String defaultGeminiOpenAiBaseUrl =
       'https://generativelanguage.googleapis.com/v1beta/openai';
-  static const String defaultGeminiModel = 'gemini-3.5-flash';
+  static const String defaultGeminiModel = 'gemini-2.5-flash';
   static const int defaultGeminiContextTokens = 1048576;
-  static const int defaultGeminiMaxResponseTokens = 1000;
+  static const int defaultGeminiMaxResponseTokens = 65536;
 
   static const String defaultMimoBaseUrl = 'https://api.xiaomimimo.com';
   static const String defaultMimoModel = 'mimo-v2.5-pro';
@@ -41,7 +41,7 @@ class AppConstants {
   static const int defaultTokenPlanMaxResponseTokens = 4096;
 
   static const String defaultDeepseekBaseUrl = 'https://api.deepseek.com';
-  static const String defaultDeepseekModel = 'deepseek-v4-pro';
+  static const String defaultDeepseekModel = 'deepseek-chat';
   static const int defaultDeepseekContextTokens = 1000000;
   static const int defaultDeepseekMaxResponseTokens = 4096;
 

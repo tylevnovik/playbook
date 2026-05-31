@@ -30,6 +30,7 @@ class AnthropicProvider implements LlmProvider {
       data: jsonEncode({
         'model': config.model,
         'max_tokens': config.maxTokens,
+        'temperature': config.temperature,
         'system': formatted.systemPrompt,
         'messages': formatted.messages,
       }),
@@ -65,6 +66,7 @@ class AnthropicProvider implements LlmProvider {
       data: jsonEncode({
         'model': config.model,
         'max_tokens': config.maxTokens,
+        'temperature': config.temperature,
         'system': formatted.systemPrompt,
         'messages': formatted.messages,
         'stream': true,
@@ -74,8 +76,8 @@ class AnthropicProvider implements LlmProvider {
     final stream = response.data.stream as Stream<List<int>>;
     String buffer = '';
 
-    await for (final chunk in stream) {
-      buffer += utf8.decode(chunk);
+    await for (final text in utf8.decoder.bind(stream)) {
+      buffer += text;
       final lines = buffer.split('\n');
       buffer = lines.removeLast();
 
@@ -102,20 +104,25 @@ class AnthropicProvider implements LlmProvider {
   ) {
     String? systemPrompt;
     final List<Map<String, dynamic>> formattedMessages = [];
+    final lastUserIndex = messages.lastIndexWhere(
+      (message) => message.role == MessageRole.user,
+    );
 
-    for (final msg in messages) {
+    for (var i = 0; i < messages.length; i++) {
+      final msg = messages[i];
       if (msg.role == MessageRole.system) {
         systemPrompt = msg.content;
       } else {
+        final currentAttachments = i == lastUserIndex ? attachments : null;
         formattedMessages.add({
           'role': msg.role.name,
           'content':
               msg.role == MessageRole.user &&
-                  attachments != null &&
-                  attachments.isNotEmpty
+                  currentAttachments != null &&
+                  currentAttachments.isNotEmpty
               ? [
                   {'type': 'text', 'text': msg.content},
-                  ...attachments.map(
+                  ...currentAttachments.map(
                     (a) => {
                       'type': 'image',
                       'source': {

@@ -7,6 +7,7 @@ import '../../../domain/entities/chat.dart';
 import '../../../domain/entities/character.dart';
 import '../../../domain/repositories/chat_repository.dart';
 import '../../features/home/bloc/home_bloc.dart';
+import 'adaptive_image.dart';
 
 class DesktopChatSidebar extends StatefulWidget {
   final String? selectedChatId;
@@ -89,20 +90,23 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
                 }
                 if (state is HomeLoaded) {
                   final allChats = state.chats;
-                  
+
                   // 本地过滤会话
                   final chats = allChats.where((chat) {
                     if (_searchQuery.trim().isEmpty) return true;
                     final chatCharacters = state.characters
                         .where((c) => chat.characterIds.contains(c.id))
                         .toList();
-                    final nameMatch = chatCharacters.any((c) => c.name
-                        .toLowerCase()
-                        .contains(_searchQuery.toLowerCase()));
-                    final summaryMatch = chat.summary != null &&
-                        chat.summary!
-                            .toLowerCase()
-                            .contains(_searchQuery.toLowerCase());
+                    final nameMatch = chatCharacters.any(
+                      (c) => c.name.toLowerCase().contains(
+                        _searchQuery.toLowerCase(),
+                      ),
+                    );
+                    final summaryMatch =
+                        chat.summary != null &&
+                        chat.summary!.toLowerCase().contains(
+                          _searchQuery.toLowerCase(),
+                        );
                     return nameMatch || summaryMatch;
                   }).toList();
 
@@ -134,7 +138,9 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
                           displayName = chatCharacters.first.name;
                           displayAvatar = chatCharacters.first.avatarPath;
                         } else {
-                          displayName = chatCharacters.map((c) => c.name).join(', ');
+                          displayName = chatCharacters
+                              .map((c) => c.name)
+                              .join(', ');
                           displayAvatar = chatCharacters.first.avatarPath;
                         }
                       }
@@ -168,26 +174,24 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
                                   radius: 20,
                                   backgroundColor:
                                       theme.colorScheme.primaryContainer,
-                                  backgroundImage:
-                                      displayAvatar != null &&
-                                              displayAvatar.isNotEmpty
-                                          ? NetworkImage(displayAvatar)
-                                          : null,
+                                  backgroundImage: adaptiveImageProvider(
+                                    displayAvatar,
+                                  ),
                                   child:
                                       displayAvatar == null ||
-                                              displayAvatar.isEmpty
-                                          ? Text(
-                                              displayName.isNotEmpty
-                                                  ? displayName[0].toUpperCase()
-                                                  : '?',
-                                              style: TextStyle(
-                                                color: theme
-                                                    .colorScheme
-                                                    .onPrimaryContainer,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            )
-                                          : null,
+                                          displayAvatar.isEmpty
+                                      ? Text(
+                                          displayName.isNotEmpty
+                                              ? displayName[0].toUpperCase()
+                                              : '?',
+                                          style: TextStyle(
+                                            color: theme
+                                                .colorScheme
+                                                .onPrimaryContainer,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        )
+                                      : null,
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -212,8 +216,10 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
                                             (chatCharacters.length > 1
                                                 ? '群聊 (${chatCharacters.length}个角色)'
                                                 : (chatCharacters.isNotEmpty
-                                                    ? chatCharacters.first.description
-                                                    : '无参与角色')),
+                                                      ? chatCharacters
+                                                            .first
+                                                            .description
+                                                      : '无参与角色')),
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                               color: theme
@@ -232,7 +238,11 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
                                   constraints: const BoxConstraints(),
                                   onSelected: (value) {
                                     if (value == 'delete') {
-                                      _confirmDelete(context, chat, displayName);
+                                      _confirmDelete(
+                                        context,
+                                        chat,
+                                        displayName,
+                                      );
                                     }
                                   },
                                   itemBuilder: (context) => [
@@ -393,11 +403,13 @@ class _CharacterSelectDialogState extends State<CharacterSelectDialog> {
                 children: [
                   CircleAvatar(
                     radius: 16,
-                    backgroundImage: char.avatarPath != null && char.avatarPath!.isNotEmpty
-                        ? NetworkImage(char.avatarPath!)
-                        : null,
+                    backgroundImage: adaptiveImageProvider(char.avatarPath),
                     child: char.avatarPath == null || char.avatarPath!.isEmpty
-                        ? Text(char.name.isNotEmpty ? char.name[0].toUpperCase() : '?')
+                        ? Text(
+                            char.name.isNotEmpty
+                                ? char.name[0].toUpperCase()
+                                : '?',
+                          )
                         : null,
                   ),
                   const SizedBox(width: 12),

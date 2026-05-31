@@ -78,6 +78,51 @@ Make sure you have [Flutter SDK](https://docs.flutter.dev/get-started/install) i
      flutter build web  # For Web app
      ```
 
+## Context Construction Flow
+
+To maintain character consistency, world lore integrity, and adhere to active story states in long-context conversations, Playbook implements a detailed context assembly pipeline and token budget manager. Upon each LLM call, the system dynamically constructs the prompt payload using the following workflow:
+
+```mermaid
+graph TD
+    Start["1. User Sends Message (Trigger SendChatMessage)"] --> InitBudget["2. Initialize Token Budget<br/>budget = contextWindow - maxTokens"]
+    
+    InitBudget --> GenSystem["3. Build System Prompt<br/>(Supports single-session systemPromptOverride)"]
+    GenSystem --> SubSystemBudget["Deduct Budget: budget -= TokenEstimator(systemPrompt)"]
+    
+    SubSystemBudget --> FetchWorldBook{"4. Has Linked World Books (worldBookIds)?"}
+    
+    FetchWorldBook -- Yes --> ExtractRecent["Concat last 12 messages as search text"]
+    ExtractRecent --> MatchEntries["Match Keywords & Deduplicate"]
+    MatchEntries --> ScoreEntries["Score & Sort Entries<br/>- Always-on keywords (*, always): +1000 pts<br/>- Normal keywords: length & frequency weighted<br/>- Sort desc by score and priority"]
+    ScoreEntries --> LimitEntries["Budget Constraints Filter<br/>- Max entries <= 12<br/>- Max Tokens <= 1200"]
+    LimitEntries --> BuildWorldContext["Generate world_context system message"]
+    BuildWorldContext --> SubWbBudget["Deduct Budget: budget -= TokenEstimator(worldContext)"]
+    SubWbBudget --> FetchStoryState
+    
+    FetchWorldBook -- No --> FetchStoryState{"5. Has Active Story States?"}
+    
+    FetchStoryState -- Yes --> FormatStoryState["Group and concat states by category"]
+    FormatStoryState --> BuildStateContext["Generate story_states_context system message"]
+    BuildStateContext --> SubStateBudget["Deduct Budget: budget -= TokenEstimator(statesContext)"]
+    SubStateBudget --> FetchSummary
+    
+    FetchStoryState -- No --> FetchSummary{"6. Has Conversation Summary?"}
+    
+    FetchSummary -- Yes --> BuildSummary["Generate summary system message"]
+    BuildSummary --> SubSummaryBudget["Deduct Budget: budget -= TokenEstimator(summary)"]
+    SubSummaryBudget --> FillRecentMessages
+    
+    FetchSummary -- No --> FillRecentMessages["7. Backwards-traverse recent messages"]
+    
+    FillRecentMessages --> FormatSpeaker["Add speaker prefix to each message<br/>(e.g., [DM], [User], [CharName])"]
+    FormatSpeaker --> FitMessages{"Does budget allow?"}
+    FitMessages -- Yes --> AddMessage["Add to payload & update budget"]
+    AddMessage --> NextMessage{"Have earlier messages?"}
+    NextMessage -- Yes --> FormatSpeaker
+    NextMessage -- No --> OutputList
+    FitMessages -- No --> OutputList["8. Build final ordered message list and trigger API request"]
+```
+
 ---
 
 ## Project Structure

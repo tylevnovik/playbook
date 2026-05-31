@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../domain/entities/character.dart';
+import '../../../common/widgets/adaptive_image.dart';
 
 class CharacterCard extends StatelessWidget {
   final Character character;
@@ -18,7 +19,7 @@ class CharacterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -31,11 +32,15 @@ class CharacterCard extends StatelessWidget {
               flex: 3,
               child: Container(
                 color: theme.colorScheme.primaryContainer,
-                child: character.avatarPath != null && character.avatarPath!.isNotEmpty
-                    ? Image.network(character.avatarPath!, fit: BoxFit.cover)
+                child:
+                    character.avatarPath != null &&
+                        character.avatarPath!.isNotEmpty
+                    ? adaptiveImage(character.avatarPath!, fit: BoxFit.cover)
                     : Center(
                         child: Text(
-                          character.name.isNotEmpty ? character.name[0].toUpperCase() : '?',
+                          character.name.isNotEmpty
+                              ? character.name[0].toUpperCase()
+                              : '?',
                           style: theme.textTheme.displayMedium?.copyWith(
                             color: theme.colorScheme.onPrimaryContainer,
                           ),

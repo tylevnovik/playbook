@@ -53,21 +53,43 @@ class GeminiProvider implements LlmProvider {
     final stream = response.data.stream as Stream<List<int>>;
     String buffer = '';
 
-    await for (final chunk in stream) {
-      buffer += utf8.decode(chunk);
-      // Gemini streams JSON arrays
-      if (buffer.contains('}')) {
-        try {
-          final json = jsonDecode(buffer);
-          buffer = '';
-          if (json is List && json.isNotEmpty) {
-            final text =
-                json.last['candidates']?[0]?['content']?['parts']?[0]?['text'];
-            if (text != null) {
-              yield ChatChunk(content: text as String);
-            }
+    await for (final text in utf8.decoder.bind(stream)) {
+      buffer += text;
+
+      final looksLikeSse = buffer
+          .split('\n')
+          .any((line) => line.trimLeft().startsWith('data:'));
+      if (looksLikeSse) {
+        final lines = buffer.split('\n');
+        buffer = lines.removeLast();
+        for (final line in lines) {
+          final trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          final data = trimmed.substring(5).trim();
+          final decoded = _tryDecode(data);
+          if (decoded == null) continue;
+          for (final chunkText in _extractTexts(decoded)) {
+            yield ChatChunk(content: chunkText);
           }
-        } catch (_) {}
+        }
+      } else {
+        final decoded = _tryDecode(buffer);
+        if (decoded != null) {
+          buffer = '';
+          for (final chunkText in _extractTexts(decoded)) {
+            yield ChatChunk(content: chunkText);
+          }
+        }
+      }
+    }
+
+    final remaining = buffer.trim();
+    if (remaining.isNotEmpty) {
+      final decoded = _tryDecode(remaining);
+      if (decoded != null) {
+        for (final chunkText in _extractTexts(decoded)) {
+          yield ChatChunk(content: chunkText);
+        }
       }
     }
     yield const ChatChunk(content: '', isDone: true);
@@ -80,8 +102,12 @@ class GeminiProvider implements LlmProvider {
   ) {
     final contents = <Map<String, dynamic>>[];
     String? systemInstruction;
+    final lastUserIndex = messages.lastIndexWhere(
+      (message) => message.role == MessageRole.user,
+    );
 
-    for (final msg in messages) {
+    for (var i = 0; i < messages.length; i++) {
+      final msg = messages[i];
       if (msg.role == MessageRole.system) {
         systemInstruction = msg.content;
       } else {
@@ -89,10 +115,11 @@ class GeminiProvider implements LlmProvider {
           {'text': msg.content},
         ];
 
-        if (attachments != null &&
-            attachments.isNotEmpty &&
+        final currentAttachments = i == lastUserIndex ? attachments : null;
+        if (currentAttachments != null &&
+            currentAttachments.isNotEmpty &&
             msg.role == MessageRole.user) {
-          for (final a in attachments) {
+          for (final a in currentAttachments) {
             parts.add({
               'inline_data': {'mime_type': a.mimeType, 'data': a.path},
             });
@@ -141,5 +168,39 @@ class GeminiProvider implements LlmProvider {
   String _joinPath(String baseUrl, String path) {
     final normalized = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
     return '$normalized$path';
+  }
+
+  Object? _tryDecode(String text) {
+    try {
+      return jsonDecode(text);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<String> _extractTexts(Object? decoded) {
+    final chunks = <String>[];
+    if (decoded is List) {
+      for (final item in decoded) {
+        chunks.addAll(_extractTexts(item));
+      }
+      return chunks;
+    }
+    if (decoded is! Map) return chunks;
+    final candidates = decoded['candidates'];
+    if (candidates is! List) return chunks;
+    for (final candidate in candidates) {
+      if (candidate is! Map) continue;
+      final content = candidate['content'];
+      if (content is! Map) continue;
+      final parts = content['parts'];
+      if (parts is! List) continue;
+      for (final part in parts) {
+        if (part is Map && part['text'] is String) {
+          chunks.add(part['text'] as String);
+        }
+      }
+    }
+    return chunks;
   }
 }

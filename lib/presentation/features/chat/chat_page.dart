@@ -7,11 +7,15 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../domain/entities/message.dart';
 import '../../../domain/usecases/load_character.dart';
 import '../../../domain/usecases/manage_chat.dart';
-import '../../../domain/usecases/send_message.dart';
+import '../../../domain/usecases/build_prompt.dart';
 import '../../../domain/repositories/story_state_repository.dart';
+import '../../../domain/repositories/settings_repository.dart';
+import '../../../domain/repositories/llm_repository.dart';
+import '../../../domain/repositories/world_book_repository.dart';
 import '../../common/widgets/desktop_chat_sidebar.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../../common/widgets/error_dialog.dart';
+import '../../common/widgets/adaptive_image.dart';
 import 'bloc/chat_bloc.dart';
 import 'bloc/chat_event.dart';
 import 'bloc/chat_state.dart';
@@ -34,6 +38,7 @@ class _ChatPageState extends State<ChatPage> {
   double _temperature = 0.7;
   int _maxTokens = 1000;
   String? _systemPromptOverride;
+  bool _sessionSettingsTouched = false;
 
   void _scrollToBottom() {
     if (_scrollController.hasClients) {
@@ -58,8 +63,11 @@ class _ChatPageState extends State<ChatPage> {
       create: (context) => ChatBloc(
         loadCharacter: getIt<LoadCharacter>(),
         manageChat: getIt<ManageChat>(),
-        sendMessage: getIt<SendMessage>(),
         storyStateRepository: getIt<StoryStateRepository>(),
+        settingsRepository: getIt<SettingsRepository>(),
+        llmRepository: getIt<LlmRepository>(),
+        worldBookRepository: getIt<WorldBookRepository>(),
+        buildPrompt: getIt<BuildPrompt>(),
       )..add(LoadChat(chatId: widget.chatId)),
       child: BlocConsumer<ChatBloc, ChatState>(
         listener: (context, state) {
@@ -67,17 +75,18 @@ class _ChatPageState extends State<ChatPage> {
             WidgetsBinding.instance.addPostFrameCallback(
               (_) => _scrollToBottom(),
             );
+            if (state.generationError != null) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(state.generationError!)));
+            }
           } else if (state is ChatError) {
             ErrorDialog.show(
               context,
               title: loc.get('generationFailed'),
               message: state.message,
               onRetry: () {
-                context.read<ChatBloc>().add(
-                  LoadChat(
-                    chatId: widget.chatId,
-                  ),
-                );
+                context.read<ChatBloc>().add(LoadChat(chatId: widget.chatId));
               },
             );
           }
@@ -117,7 +126,8 @@ class _ChatPageState extends State<ChatPage> {
 
     if (state is ChatLoaded) {
       final activeCharId = state.activeCharacterId;
-      final activeChar = state.characters.firstWhereOrNull((c) => c.id == activeCharId) ??
+      final activeChar =
+          state.characters.firstWhereOrNull((c) => c.id == activeCharId) ??
           (state.characters.isNotEmpty ? state.characters.first : null);
       final messages = state.messages;
 
@@ -129,7 +139,7 @@ class _ChatPageState extends State<ChatPage> {
                   activeChar.avatarPath != null &&
                   activeChar.avatarPath!.isNotEmpty) ...[
                 CircleAvatar(
-                  backgroundImage: NetworkImage(activeChar.avatarPath!),
+                  backgroundImage: adaptiveImageProvider(activeChar.avatarPath),
                   radius: 18,
                 ),
                 const SizedBox(width: 8),
@@ -155,9 +165,11 @@ class _ChatPageState extends State<ChatPage> {
         endDrawer: ChatDrawer(
           initialTemperature: _temperature,
           initialMaxTokens: _maxTokens,
-          initialSystemPrompt: _systemPromptOverride ?? activeChar?.systemPrompt,
+          initialSystemPrompt:
+              _systemPromptOverride ?? activeChar?.systemPrompt,
           onSettingsChanged: (temp, maxT, prompt) {
             setState(() {
+              _sessionSettingsTouched = true;
               _temperature = temp;
               _maxTokens = maxT;
               _systemPromptOverride = prompt;
@@ -175,7 +187,9 @@ class _ChatPageState extends State<ChatPage> {
           },
           storyStates: state.storyStates,
           onAddStoryState: (category, content) {
-            context.read<ChatBloc>().add(AddStoryState(category: category, content: content));
+            context.read<ChatBloc>().add(
+              AddStoryState(category: category, content: content),
+            );
           },
           onUpdateStoryState: (storyState) {
             context.read<ChatBloc>().add(UpdateStoryStateEvent(storyState));
@@ -206,25 +220,23 @@ class _ChatPageState extends State<ChatPage> {
                       },
                     ),
             ),
-            if (state.characters.length > 1) _buildCharacterSwitcher(context, state),
+            if (state.characters.length > 1)
+              _buildCharacterSwitcher(context, state),
             ChatInput(
-              isSending: state is ChatLoading,
+              isSending: state.isSending,
               allAvailableCharacters: state.allAvailableCharacters,
               username: state.username,
               onSend: (text, attachments, senderId) {
-                final attachmentEntities = attachments
-                    .map(
-                      (path) =>
-                          MessageAttachment(path: path, mimeType: 'image/jpeg'),
-                    )
-                    .toList();
                 context.read<ChatBloc>().add(
                   SendChatMessage(
                     text,
-                    attachments: attachmentEntities.isEmpty
-                        ? null
-                        : attachmentEntities,
+                    attachments: attachments.isEmpty ? null : attachments,
                     senderId: senderId,
+                    temperature: _sessionSettingsTouched ? _temperature : null,
+                    maxTokens: _sessionSettingsTouched ? _maxTokens : null,
+                    systemPromptOverride: _sessionSettingsTouched
+                        ? _systemPromptOverride
+                        : null,
                   ),
                 );
               },
@@ -274,7 +286,8 @@ class _ChatPageState extends State<ChatPage> {
 
     if (state is ChatLoaded) {
       final activeCharId = state.activeCharacterId;
-      final activeChar = state.characters.firstWhereOrNull((c) => c.id == activeCharId) ??
+      final activeChar =
+          state.characters.firstWhereOrNull((c) => c.id == activeCharId) ??
           (state.characters.isNotEmpty ? state.characters.first : null);
       final messages = state.messages;
 
@@ -290,7 +303,9 @@ class _ChatPageState extends State<ChatPage> {
                         activeChar.avatarPath != null &&
                         activeChar.avatarPath!.isNotEmpty) ...[
                       CircleAvatar(
-                        backgroundImage: NetworkImage(activeChar.avatarPath!),
+                        backgroundImage: adaptiveImageProvider(
+                          activeChar.avatarPath,
+                        ),
                         radius: 18,
                       ),
                       const SizedBox(width: 8),
@@ -302,7 +317,8 @@ class _ChatPageState extends State<ChatPage> {
                   IconButton(
                     icon: const Icon(Icons.psychology),
                     tooltip: 'AI 世界设定提取',
-                    onPressed: () => context.go('/extractor?chatId=${widget.chatId}'),
+                    onPressed: () =>
+                        context.go('/extractor?chatId=${widget.chatId}'),
                   ),
                   Builder(
                     builder: (context) => IconButton(
@@ -320,6 +336,7 @@ class _ChatPageState extends State<ChatPage> {
                     _systemPromptOverride ?? activeChar?.systemPrompt,
                 onSettingsChanged: (temp, maxT, prompt) {
                   setState(() {
+                    _sessionSettingsTouched = true;
                     _temperature = temp;
                     _maxTokens = maxT;
                     _systemPromptOverride = prompt;
@@ -337,10 +354,14 @@ class _ChatPageState extends State<ChatPage> {
                 },
                 storyStates: state.storyStates,
                 onAddStoryState: (category, content) {
-                  context.read<ChatBloc>().add(AddStoryState(category: category, content: content));
+                  context.read<ChatBloc>().add(
+                    AddStoryState(category: category, content: content),
+                  );
                 },
                 onUpdateStoryState: (storyState) {
-                  context.read<ChatBloc>().add(UpdateStoryStateEvent(storyState));
+                  context.read<ChatBloc>().add(
+                    UpdateStoryStateEvent(storyState),
+                  );
                 },
                 onDeleteStoryState: (id) {
                   context.read<ChatBloc>().add(DeleteStoryStateEvent(id));
@@ -368,27 +389,27 @@ class _ChatPageState extends State<ChatPage> {
                             },
                           ),
                   ),
-                  if (state.characters.length > 1) _buildCharacterSwitcher(context, state),
+                  if (state.characters.length > 1)
+                    _buildCharacterSwitcher(context, state),
                   ChatInput(
-                    isSending: state is ChatLoading,
+                    isSending: state.isSending,
                     allAvailableCharacters: state.allAvailableCharacters,
                     username: state.username,
                     onSend: (text, attachments, senderId) {
-                      final attachmentEntities = attachments
-                          .map(
-                            (path) => MessageAttachment(
-                              path: path,
-                              mimeType: 'image/jpeg',
-                            ),
-                          )
-                          .toList();
                       context.read<ChatBloc>().add(
                         SendChatMessage(
                           text,
-                          attachments: attachmentEntities.isEmpty
-                              ? null
-                              : attachmentEntities,
+                          attachments: attachments.isEmpty ? null : attachments,
                           senderId: senderId,
+                          temperature: _sessionSettingsTouched
+                              ? _temperature
+                              : null,
+                          maxTokens: _sessionSettingsTouched
+                              ? _maxTokens
+                              : null,
+                          systemPromptOverride: _sessionSettingsTouched
+                              ? _systemPromptOverride
+                              : null,
                         ),
                       );
                     },
@@ -431,11 +452,11 @@ class _ChatPageState extends State<ChatPage> {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: ChoiceChip(
               avatar: CircleAvatar(
-                backgroundImage: char.avatarPath != null && char.avatarPath!.isNotEmpty
-                    ? NetworkImage(char.avatarPath!)
-                    : null,
+                backgroundImage: adaptiveImageProvider(char.avatarPath),
                 child: char.avatarPath == null || char.avatarPath!.isEmpty
-                    ? Text(char.name.isNotEmpty ? char.name[0].toUpperCase() : '?')
+                    ? Text(
+                        char.name.isNotEmpty ? char.name[0].toUpperCase() : '?',
+                      )
                     : null,
               ),
               label: Text(char.name),
@@ -452,16 +473,20 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-
-
-  void _showExtractToWorldBookDialog(BuildContext context, ChatLoaded state, String text) {
+  void _showExtractToWorldBookDialog(
+    BuildContext context,
+    ChatLoaded state,
+    String text,
+  ) {
     final nameController = TextEditingController(
       text: text.length > 20 ? '${text.substring(0, 17)}...' : text,
     );
     final keywordsController = TextEditingController();
     final contentController = TextEditingController(text: text);
     String category = 'general';
-    String? selectedWbId = state.worldBooks.isNotEmpty ? state.worldBooks.first.id : null;
+    String? selectedWbId = state.worldBooks.isNotEmpty
+        ? state.worldBooks.first.id
+        : null;
 
     showDialog(
       context: context,
@@ -503,7 +528,10 @@ class _ChatPageState extends State<ChatPage> {
                     initialValue: selectedWbId,
                     decoration: const InputDecoration(labelText: '选择世界书'),
                     items: state.worldBooks.map((wb) {
-                      return DropdownMenuItem(value: wb.id, child: Text(wb.name));
+                      return DropdownMenuItem(
+                        value: wb.id,
+                        child: Text(wb.name),
+                      );
                     }).toList(),
                     onChanged: (val) {
                       if (val != null) selectedWbId = val;
@@ -551,14 +579,14 @@ class _ChatPageState extends State<ChatPage> {
                         'content': entryContent,
                         'category': category,
                         'priority': 0,
-                      }
+                      },
                     ],
                   ),
                 );
 
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('成功提取并保存至世界书')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('成功提取并保存至世界书')));
               },
               child: const Text('保存'),
             ),
@@ -579,7 +607,8 @@ class _ChatPageState extends State<ChatPage> {
       if (currentBranchIndex == -1) currentBranchIndex = 0;
     }
 
-    final senderChar = state.characters.firstWhereOrNull((c) => c.id == msg.senderId) ??
+    final senderChar =
+        state.characters.firstWhereOrNull((c) => c.id == msg.senderId) ??
         (state.characters.isNotEmpty ? state.characters.first : null);
     final charName = senderChar?.name ?? 'Assistant';
     final charAvatar = senderChar?.avatarPath;
@@ -593,24 +622,32 @@ class _ChatPageState extends State<ChatPage> {
       availableCharacters: state.allAvailableCharacters,
       username: state.username,
       onPreviousBranch: () {
-        context.read<ChatBloc>().add(SwitchToSiblingBranch(msg.id, next: false));
+        context.read<ChatBloc>().add(
+          SwitchToSiblingBranch(msg.id, next: false),
+        );
       },
       onNextBranch: () {
         context.read<ChatBloc>().add(SwitchToSiblingBranch(msg.id, next: true));
       },
       onToggleCanon: () {
-        context.read<ChatBloc>().add(ToggleMessageCanon(messageId: msg.id, isCanon: !msg.isCanon));
+        context.read<ChatBloc>().add(
+          ToggleMessageCanon(messageId: msg.id, isCanon: !msg.isCanon),
+        );
       },
       onEditMessage: (newContent) {
-        context.read<ChatBloc>().add(EditMessage(messageId: msg.id, newContent: newContent));
+        context.read<ChatBloc>().add(
+          EditMessage(messageId: msg.id, newContent: newContent),
+        );
       },
       onRewrite: (selectedText, instruction, senderId) {
-        context.read<ChatBloc>().add(RewriteMessage(
-          messageId: msg.id,
-          selectedText: selectedText,
-          instruction: instruction,
-          senderId: senderId,
-        ));
+        context.read<ChatBloc>().add(
+          RewriteMessage(
+            messageId: msg.id,
+            selectedText: selectedText,
+            instruction: instruction,
+            senderId: senderId,
+          ),
+        );
       },
       onExtractToWorldBook: (selectedText) {
         _showExtractToWorldBookDialog(context, state, selectedText);

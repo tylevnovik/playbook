@@ -11,7 +11,9 @@ abstract class ChatState extends Equatable {
 }
 
 class ChatInitial extends ChatState {}
+
 class ChatLoading extends ChatState {}
+
 class ChatLoaded extends ChatState {
   final List<Character> characters;
   final List<Character> allAvailableCharacters;
@@ -24,6 +26,8 @@ class ChatLoaded extends ChatState {
   final String? activeCharacterId;
   final List<StoryState> storyStates;
   final String username;
+  final bool isSending;
+  final String? generationError;
 
   ChatLoaded({
     required this.characters,
@@ -37,6 +41,8 @@ class ChatLoaded extends ChatState {
     this.activeCharacterId,
     this.storyStates = const [],
     this.username = 'User',
+    this.isSending = false,
+    this.generationError,
   });
 
   ChatLoaded copyWith({
@@ -51,12 +57,17 @@ class ChatLoaded extends ChatState {
     String? activeCharacterId,
     List<StoryState>? storyStates,
     String? username,
+    bool? isSending,
+    String? generationError,
+    bool clearGenerationError = false,
   }) {
     return ChatLoaded(
       characters: characters ?? this.characters,
-      allAvailableCharacters: allAvailableCharacters ?? this.allAvailableCharacters,
+      allAvailableCharacters:
+          allAvailableCharacters ?? this.allAvailableCharacters,
       worldBooks: worldBooks ?? this.worldBooks,
-      allAvailableWorldBooks: allAvailableWorldBooks ?? this.allAvailableWorldBooks,
+      allAvailableWorldBooks:
+          allAvailableWorldBooks ?? this.allAvailableWorldBooks,
       chat: chat ?? this.chat,
       messages: messages ?? this.messages,
       branches: branches ?? this.branches,
@@ -64,24 +75,31 @@ class ChatLoaded extends ChatState {
       activeCharacterId: activeCharacterId ?? this.activeCharacterId,
       storyStates: storyStates ?? this.storyStates,
       username: username ?? this.username,
+      isSending: isSending ?? this.isSending,
+      generationError: clearGenerationError
+          ? null
+          : generationError ?? this.generationError,
     );
   }
 
   @override
   List<Object?> get props => [
-        characters,
-        allAvailableCharacters,
-        worldBooks,
-        allAvailableWorldBooks,
-        chat,
-        messages,
-        branches,
-        currentLeafMessageId,
-        activeCharacterId,
-        storyStates,
-        username,
-      ];
+    characters,
+    allAvailableCharacters,
+    worldBooks,
+    allAvailableWorldBooks,
+    chat,
+    messages,
+    branches,
+    currentLeafMessageId,
+    activeCharacterId,
+    storyStates,
+    username,
+    isSending,
+    generationError,
+  ];
 }
+
 class ChatError extends ChatState {
   final String message;
   ChatError(this.message);

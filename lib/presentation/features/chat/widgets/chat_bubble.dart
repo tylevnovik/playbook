@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:collection/collection.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/character.dart';
+import '../../../common/widgets/adaptive_image.dart';
 
 class ChatBubble extends StatefulWidget {
   final Message message;
@@ -14,7 +17,8 @@ class ChatBubble extends StatefulWidget {
   final VoidCallback? onNextBranch;
   final VoidCallback? onToggleCanon;
   final Function(String newContent)? onEditMessage;
-  final Function(String selectedText, String instruction, String? senderId)? onRewrite;
+  final Function(String selectedText, String instruction, String? senderId)?
+  onRewrite;
   final Function(String selectedText)? onExtractToWorldBook;
   final List<Character> availableCharacters;
   final String username;
@@ -83,11 +87,13 @@ class _ChatBubbleState extends State<ChatBubble> {
               children: widget.availableCharacters.map((char) {
                 return ListTile(
                   leading: CircleAvatar(
-                    backgroundImage: char.avatarPath != null && char.avatarPath!.isNotEmpty
-                        ? NetworkImage(char.avatarPath!)
-                        : null,
+                    backgroundImage: adaptiveImageProvider(char.avatarPath),
                     child: char.avatarPath == null || char.avatarPath!.isEmpty
-                        ? Text(char.name.isNotEmpty ? char.name[0].toUpperCase() : '?')
+                        ? Text(
+                            char.name.isNotEmpty
+                                ? char.name[0].toUpperCase()
+                                : '?',
+                          )
                         : null,
                   ),
                   title: Text(char.name),
@@ -163,7 +169,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                   data: widget.message.content,
                   styleSheet: MarkdownStyleSheet(
                     p: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: 0.85,
+                      ),
                       fontStyle: FontStyle.italic,
                       height: 1.6,
                     ),
@@ -180,7 +188,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                       constraints: const BoxConstraints(),
                       padding: EdgeInsets.zero,
                       icon: const Icon(Icons.chevron_left, size: 14),
-                      onPressed: widget.currentBranchIndex > 0 ? widget.onPreviousBranch : null,
+                      onPressed: widget.currentBranchIndex > 0
+                          ? widget.onPreviousBranch
+                          : null,
                     ),
                     Text(
                       '${widget.currentBranchIndex + 1}/${widget.branchCount}',
@@ -190,7 +200,10 @@ class _ChatBubbleState extends State<ChatBubble> {
                       constraints: const BoxConstraints(),
                       padding: EdgeInsets.zero,
                       icon: const Icon(Icons.chevron_right, size: 14),
-                      onPressed: widget.currentBranchIndex < widget.branchCount - 1 ? widget.onNextBranch : null,
+                      onPressed:
+                          widget.currentBranchIndex < widget.branchCount - 1
+                          ? widget.onNextBranch
+                          : null,
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -198,7 +211,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                     _formatTime(widget.message.createdAt),
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontSize: 10,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.5,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -206,9 +221,15 @@ class _ChatBubbleState extends State<ChatBubble> {
                     constraints: const BoxConstraints(),
                     padding: EdgeInsets.zero,
                     icon: Icon(
-                      widget.message.isCanon ? Icons.push_pin : Icons.push_pin_outlined,
+                      widget.message.isCanon
+                          ? Icons.push_pin
+                          : Icons.push_pin_outlined,
                       size: 12,
-                      color: widget.message.isCanon ? Colors.amber[700] : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                      color: widget.message.isCanon
+                          ? Colors.amber[700]
+                          : theme.colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.3,
+                            ),
                     ),
                     onPressed: widget.onToggleCanon,
                   ),
@@ -219,7 +240,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                     icon: Icon(
                       Icons.edit_outlined,
                       size: 12,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.3,
+                      ),
                     ),
                     onPressed: () {
                       setState(() {
@@ -235,13 +258,17 @@ class _ChatBubbleState extends State<ChatBubble> {
       );
     }
 
-    final senderChar = widget.availableCharacters.firstWhereOrNull((c) => c.id == widget.message.senderId);
+    final senderChar = widget.availableCharacters.firstWhereOrNull(
+      (c) => c.id == widget.message.senderId,
+    );
     final String displayName;
     final String? displayAvatar;
     final bool isUserImpersonating = isUser && widget.message.senderId != null;
 
     if (senderChar != null) {
-      displayName = isUserImpersonating ? '${senderChar.name} (扮演)' : senderChar.name;
+      displayName = isUserImpersonating
+          ? '${senderChar.name} (扮演)'
+          : senderChar.name;
       displayAvatar = senderChar.avatarPath;
     } else {
       if (isUser) {
@@ -256,19 +283,21 @@ class _ChatBubbleState extends State<ChatBubble> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
       child: Row(
-        mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isUser) ...[
             CircleAvatar(
               radius: 16,
               backgroundColor: theme.colorScheme.primaryContainer,
-              backgroundImage: displayAvatar != null && displayAvatar.isNotEmpty
-                  ? NetworkImage(displayAvatar)
-                  : null,
+              backgroundImage: adaptiveImageProvider(displayAvatar),
               child: displayAvatar == null || displayAvatar.isEmpty
                   ? Text(
-                      displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+                      displayName.isNotEmpty
+                          ? displayName[0].toUpperCase()
+                          : '?',
                       style: theme.textTheme.labelMedium,
                     )
                   : null,
@@ -277,7 +306,9 @@ class _ChatBubbleState extends State<ChatBubble> {
           ],
           Flexible(
             child: Column(
-              crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              crossAxisAlignment: isUser
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2, left: 4, right: 4),
@@ -285,7 +316,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                     displayName,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: isUser
-                          ? (isUserImpersonating ? theme.colorScheme.secondary : theme.colorScheme.tertiary)
+                          ? (isUserImpersonating
+                                ? theme.colorScheme.secondary
+                                : theme.colorScheme.tertiary)
                           : theme.colorScheme.primary,
                       fontWeight: FontWeight.bold,
                     ),
@@ -298,7 +331,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: isUser
-                          ? (isUserImpersonating ? theme.colorScheme.secondaryContainer : theme.colorScheme.primaryContainer)
+                          ? (isUserImpersonating
+                                ? theme.colorScheme.secondaryContainer
+                                : theme.colorScheme.primaryContainer)
                           : theme.colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(16),
@@ -326,13 +361,16 @@ class _ChatBubbleState extends State<ChatBubble> {
                         styleSheet: MarkdownStyleSheet(
                           p: theme.textTheme.bodyMedium?.copyWith(
                             color: isUser
-                                ? (isUserImpersonating ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onPrimaryContainer)
+                                ? (isUserImpersonating
+                                      ? theme.colorScheme.onSecondaryContainer
+                                      : theme.colorScheme.onPrimaryContainer)
                                 : theme.colorScheme.onSurface,
                           ),
                         ),
                       ),
                     ),
                   ),
+                if (!_isEditing) _buildAttachments(theme),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
                   child: Row(
@@ -343,7 +381,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                           constraints: const BoxConstraints(),
                           padding: EdgeInsets.zero,
                           icon: const Icon(Icons.chevron_left, size: 16),
-                          onPressed: widget.currentBranchIndex > 0 ? widget.onPreviousBranch : null,
+                          onPressed: widget.currentBranchIndex > 0
+                              ? widget.onPreviousBranch
+                              : null,
                         ),
                         Text(
                           '${widget.currentBranchIndex + 1}/${widget.branchCount}',
@@ -356,14 +396,19 @@ class _ChatBubbleState extends State<ChatBubble> {
                           constraints: const BoxConstraints(),
                           padding: EdgeInsets.zero,
                           icon: const Icon(Icons.chevron_right, size: 16),
-                          onPressed: widget.currentBranchIndex < widget.branchCount - 1 ? widget.onNextBranch : null,
+                          onPressed:
+                              widget.currentBranchIndex < widget.branchCount - 1
+                              ? widget.onNextBranch
+                              : null,
                         ),
                         const SizedBox(width: 8),
                       ],
                       Text(
                         _formatTime(widget.message.createdAt),
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.6,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -371,9 +416,15 @@ class _ChatBubbleState extends State<ChatBubble> {
                         constraints: const BoxConstraints(),
                         padding: EdgeInsets.zero,
                         icon: Icon(
-                          widget.message.isCanon ? Icons.push_pin : Icons.push_pin_outlined,
+                          widget.message.isCanon
+                              ? Icons.push_pin
+                              : Icons.push_pin_outlined,
                           size: 14,
-                          color: widget.message.isCanon ? Colors.amber[700] : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                          color: widget.message.isCanon
+                              ? Colors.amber[700]
+                              : theme.colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.4,
+                                ),
                         ),
                         tooltip: widget.message.isCanon ? '锁定为主线' : '锁定为主线',
                         onPressed: widget.onToggleCanon,
@@ -385,7 +436,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                         icon: Icon(
                           Icons.edit_outlined,
                           size: 14,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.4,
+                          ),
                         ),
                         tooltip: '编辑消息',
                         onPressed: () {
@@ -407,12 +460,12 @@ class _ChatBubbleState extends State<ChatBubble> {
               backgroundColor: displayAvatar != null && displayAvatar.isNotEmpty
                   ? null
                   : theme.colorScheme.tertiaryContainer,
-              backgroundImage: displayAvatar != null && displayAvatar.isNotEmpty
-                  ? NetworkImage(displayAvatar)
-                  : null,
+              backgroundImage: adaptiveImageProvider(displayAvatar),
               child: displayAvatar == null || displayAvatar.isEmpty
                   ? Text(
-                      displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
+                      displayName.isNotEmpty
+                          ? displayName[0].toUpperCase()
+                          : 'U',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onTertiaryContainer,
                       ),
@@ -477,7 +530,58 @@ class _ChatBubbleState extends State<ChatBubble> {
     );
   }
 
-  Widget _buildContextMenu(BuildContext context, SelectableRegionState regionState) {
+  Widget _buildAttachments(ThemeData theme) {
+    final attachments = widget.message.attachments;
+    if (attachments == null || attachments.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: attachments.map((attachment) {
+          Widget image;
+          try {
+            image = Image.memory(
+              base64Decode(attachment.path),
+              width: 160,
+              height: 120,
+              fit: BoxFit.cover,
+            );
+          } catch (_) {
+            image = adaptiveImage(
+              attachment.path,
+              width: 160,
+              height: 120,
+              fit: BoxFit.cover,
+              errorBuilder: Icon(
+                Icons.broken_image_outlined,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            );
+          }
+
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: image,
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildContextMenu(
+    BuildContext context,
+    SelectableRegionState regionState,
+  ) {
     final buttonItems = regionState.contextMenuButtonItems;
     if (_selectedText.isEmpty) {
       return AdaptiveTextSelectionToolbar.buttonItems(

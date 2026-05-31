@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'database_service.dart';
 
 class WorldBookDao {
@@ -73,11 +75,64 @@ class WorldBookDao {
       whereArgs: [worldBookId],
     );
 
-    return entries.where((entry) {
-      final keywords = (entry['keywords'] as String).split(',');
-      return keywords.any(
-        (k) => text.toLowerCase().contains(k.trim().toLowerCase()),
-      );
-    }).toList();
+    final normalizedText = text.toLowerCase();
+    final scored = <({Map<String, dynamic> entry, int score})>[];
+
+    for (final entry in entries) {
+      final keywords = _decodeKeywords(entry['keywords'] as String);
+      var score = 0;
+      for (final keyword in keywords) {
+        final normalizedKeyword = keyword.toLowerCase();
+        if (_isAlwaysOnKeyword(normalizedKeyword)) {
+          score += 1000;
+          continue;
+        }
+        if (normalizedKeyword.isEmpty) continue;
+        final matches = RegExp(
+          RegExp.escape(normalizedKeyword),
+          caseSensitive: false,
+        ).allMatches(normalizedText).length;
+        score += matches * (normalizedKeyword.length >= 4 ? 2 : 1);
+      }
+      if (score > 0) {
+        scored.add((entry: entry, score: score));
+      }
+    }
+
+    scored.sort((a, b) {
+      final scoreCompare = b.score.compareTo(a.score);
+      if (scoreCompare != 0) return scoreCompare;
+      final aPriority = a.entry['priority'] as int? ?? 0;
+      final bPriority = b.entry['priority'] as int? ?? 0;
+      return bPriority.compareTo(aPriority);
+    });
+
+    return scored.map((item) => item.entry).toList();
+  }
+
+  List<String> _decodeKeywords(String encoded) {
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is List) {
+        return decoded
+            .whereType<String>()
+            .map((keyword) => keyword.trim())
+            .where((keyword) => keyword.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {}
+
+    return encoded
+        .split(',')
+        .map((keyword) => keyword.trim())
+        .where((keyword) => keyword.isNotEmpty)
+        .toList();
+  }
+
+  bool _isAlwaysOnKeyword(String keyword) {
+    return keyword == '*' ||
+        keyword == 'always' ||
+        keyword == 'always-on' ||
+        keyword == 'always_on';
   }
 }

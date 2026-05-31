@@ -1,0 +1,160 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:playbook/core/constants/app_constants.dart';
+import 'package:playbook/data/datasources/local/database_service.dart';
+import 'package:playbook/data/datasources/local/export_service.dart';
+
+void main() {
+  late ExportService exportService;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    exportService = ExportService();
+    await DatabaseService.close();
+    final dbPath = p.join(await getDatabasesPath(), AppConstants.dbName);
+    await deleteDatabase(dbPath);
+  });
+
+  tearDown(() async {
+    await DatabaseService.close();
+    final dbPath = p.join(await getDatabasesPath(), AppConstants.dbName);
+    await deleteDatabase(dbPath);
+  });
+
+  test(
+    'backup exports and restores relation tables, story states, and preferences',
+    () async {
+      final now = DateTime(2026, 5, 31, 12).toIso8601String();
+      final db = await DatabaseService.database;
+      await db.insert('characters', {
+        'id': 'char1',
+        'name': 'Ada',
+        'avatar_path': '',
+        'description': 'A careful engineer.',
+        'greeting': 'Hello.',
+        'tags': '[]',
+        'created_at': now,
+        'updated_at': now,
+      });
+      await db.insert('world_books', {
+        'id': 'wb1',
+        'name': 'City Lore',
+        'description': 'Places and factions.',
+        'created_at': now,
+        'updated_at': now,
+      });
+      await db.insert('world_book_entries', {
+        'id': 'entry1',
+        'world_book_id': 'wb1',
+        'name': 'Harbor',
+        'keywords': jsonEncode(['harbor']),
+        'content': 'The harbor never sleeps.',
+        'category': 'location',
+        'priority': 5,
+        'enabled': 1,
+        'created_at': now,
+        'updated_at': now,
+      });
+      await db.insert('chats', {
+        'id': 'chat1',
+        'summary': 'Opening scene',
+        'created_at': now,
+        'updated_at': now,
+      });
+      await db.insert('chat_characters', {
+        'chat_id': 'chat1',
+        'character_id': 'char1',
+      });
+      await db.insert('chat_world_books', {
+        'chat_id': 'chat1',
+        'world_book_id': 'wb1',
+      });
+      await db.insert('character_world_books', {
+        'character_id': 'char1',
+        'world_book_id': 'wb1',
+      });
+      await db.insert('story_states', {
+        'id': 'state1',
+        'chat_id': 'chat1',
+        'category': 'event',
+        'target_id': null,
+        'content': 'A storm is approaching.',
+        'is_active': 1,
+        'updated_at': now,
+      });
+      await db.insert('messages', {
+        'id': 'msg1',
+        'chat_id': 'chat1',
+        'parent_id': null,
+        'role': 'user',
+        'content': 'Look at the harbor.',
+        'attachments': null,
+        'created_at': now,
+        'is_canon': 1,
+      });
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(AppConstants.keyThemeMode, 'dark');
+      await prefs.setString(
+        AppConstants.keyDefaultProviderProfileId,
+        'profile1',
+      );
+      await prefs.setString(
+        AppConstants.keyProviderProfiles,
+        jsonEncode([
+          {
+            'id': 'profile1',
+            'name': 'Local',
+            'provider_type': 'openai',
+            'api_key': 'secret',
+            'base_url': 'https://example.test/v1',
+            'model': 'test-model',
+            'context_window': 8000,
+            'max_tokens': 512,
+            'is_built_in': false,
+          },
+        ]),
+      );
+
+      final backupJson = await exportService.exportBackup();
+      final backup = jsonDecode(backupJson) as Map<String, dynamic>;
+      expect(backup['chat_characters'], hasLength(1));
+      expect(backup['chat_world_books'], hasLength(1));
+      expect(backup['character_world_books'], hasLength(1));
+      expect(backup['story_states'], hasLength(1));
+      expect(backup['preferences'][AppConstants.keyThemeMode], 'dark');
+      expect(
+        backup['preferences'][AppConstants.keyProviderProfiles],
+        contains('test-model'),
+      );
+
+      await exportService.clearAllData();
+      expect(await db.query('chat_characters'), isEmpty);
+      expect(await db.query('story_states'), isEmpty);
+      expect(prefs.getString(AppConstants.keyThemeMode), isNull);
+
+      await exportService.importBackup(backupJson);
+
+      expect(await db.query('chat_characters'), hasLength(1));
+      expect(await db.query('chat_world_books'), hasLength(1));
+      expect(await db.query('character_world_books'), hasLength(1));
+      expect(await db.query('story_states'), hasLength(1));
+      expect(await db.query('messages'), hasLength(1));
+      expect(prefs.getString(AppConstants.keyThemeMode), 'dark');
+      expect(
+        prefs.getString(AppConstants.keyDefaultProviderProfileId),
+        'profile1',
+      );
+    },
+  );
+}

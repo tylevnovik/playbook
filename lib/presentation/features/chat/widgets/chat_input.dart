@@ -1,12 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:collection/collection.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../domain/entities/character.dart';
+import '../../../../domain/entities/message.dart';
+import '../../../common/widgets/adaptive_image.dart';
 
 class ChatInput extends StatefulWidget {
-  final Function(String, List<String>, String?) onSend;
+  final Function(String, List<MessageAttachment>, String?) onSend;
   final bool isSending;
   final List<Character> allAvailableCharacters;
   final String username;
@@ -25,7 +29,7 @@ class ChatInput extends StatefulWidget {
 
 class _ChatInputState extends State<ChatInput> {
   final _controller = TextEditingController();
-  final List<String> _selectedAttachmentPaths = [];
+  final List<_PendingAttachment> _selectedAttachments = [];
   late final FocusNode _focusNode;
 
   // Speaking identity state: null = User, 'dm' = DM, or character.id
@@ -35,17 +39,20 @@ class _ChatInputState extends State<ChatInput> {
   @override
   void initState() {
     super.initState();
-    _focusNode = FocusNode(onKeyEvent: (node, event) {
-      if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.enter) {
-        if (HardwareKeyboard.instance.isShiftPressed) {
-          return KeyEventResult.ignored;
-        } else {
-          _handleSend();
-          return KeyEventResult.handled;
+    _focusNode = FocusNode(
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.enter) {
+          if (HardwareKeyboard.instance.isShiftPressed) {
+            return KeyEventResult.ignored;
+          } else {
+            _handleSend();
+            return KeyEventResult.handled;
+          }
         }
-      }
-      return KeyEventResult.ignored;
-    });
+        return KeyEventResult.ignored;
+      },
+    );
   }
 
   @override
@@ -59,25 +66,38 @@ class _ChatInputState extends State<ChatInput> {
     final picker = ImagePicker();
     final image = await picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
+      final bytes = await image.readAsBytes();
       setState(() {
-        _selectedAttachmentPaths.add(image.path);
+        _selectedAttachments.add(
+          _PendingAttachment(
+            bytes: bytes,
+            mimeType: image.mimeType ?? _mimeTypeFromPath(image.path),
+          ),
+        );
       });
     }
   }
 
   void _removeAttachment(int index) {
     setState(() {
-      _selectedAttachmentPaths.removeAt(index);
+      _selectedAttachments.removeAt(index);
     });
   }
 
   void _handleSend() {
+    if (widget.isSending) return;
     final text = _controller.text.trim();
-    if (text.isNotEmpty || _selectedAttachmentPaths.isNotEmpty) {
-      widget.onSend(text, List.from(_selectedAttachmentPaths), _selectedSenderId);
+    if (text.isNotEmpty || _selectedAttachments.isNotEmpty) {
+      widget.onSend(
+        text,
+        _selectedAttachments
+            .map((attachment) => attachment.toMessageAttachment())
+            .toList(),
+        _selectedSenderId,
+      );
       _controller.clear();
       setState(() {
-        _selectedAttachmentPaths.clear();
+        _selectedAttachments.clear();
       });
     }
   }
@@ -94,9 +114,17 @@ class _ChatInputState extends State<ChatInput> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final List<Character> filteredCharacters = widget.allAvailableCharacters
-                .where((c) => c.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-                    c.description.toLowerCase().contains(_searchQuery.toLowerCase()))
+            final List<Character> filteredCharacters = widget
+                .allAvailableCharacters
+                .where(
+                  (c) =>
+                      c.name.toLowerCase().contains(
+                        _searchQuery.toLowerCase(),
+                      ) ||
+                      c.description.toLowerCase().contains(
+                        _searchQuery.toLowerCase(),
+                      ),
+                )
                 .toList();
 
             return DraggableScrollableSheet(
@@ -107,7 +135,9 @@ class _ChatInputState extends State<ChatInput> {
                 return Container(
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(28),
+                    ),
                   ),
                   child: Column(
                     children: [
@@ -117,13 +147,18 @@ class _ChatInputState extends State<ChatInput> {
                         height: 4,
                         margin: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.4,
+                          ),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                       // Title
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 8,
+                        ),
                         child: Row(
                           children: [
                             Text(
@@ -137,18 +172,25 @@ class _ChatInputState extends State<ChatInput> {
                       ),
                       // Search bar
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         child: TextField(
                           decoration: InputDecoration(
                             hintText: '搜索角色库...',
                             prefixIcon: const Icon(Icons.search),
                             filled: true,
-                            fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                            fillColor: theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.5),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
                               borderSide: BorderSide.none,
                             ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
                           ),
                           onChanged: (val) {
                             setModalState(() {
@@ -196,11 +238,15 @@ class _ChatInputState extends State<ChatInput> {
                             // Divider
                             if (filteredCharacters.isNotEmpty) ...[
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 8,
+                                ),
                                 child: Text(
                                   '角色库中的皮',
                                   style: theme.textTheme.labelMedium?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                                    color: theme.colorScheme.onSurfaceVariant
+                                        .withValues(alpha: 0.6),
                                   ),
                                 ),
                               ),
@@ -221,11 +267,15 @@ class _ChatInputState extends State<ChatInput> {
                                 );
                               }),
                             ],
-                            if (filteredCharacters.isEmpty && _searchQuery.isNotEmpty)
+                            if (filteredCharacters.isEmpty &&
+                                _searchQuery.isNotEmpty)
                               const Padding(
                                 padding: EdgeInsets.all(32.0),
                                 child: Center(
-                                  child: Text('没有找到符合条件的皮', style: TextStyle(color: Colors.grey)),
+                                  child: Text(
+                                    '没有找到符合条件的皮',
+                                    style: TextStyle(color: Colors.grey),
+                                  ),
                                 ),
                               ),
                           ],
@@ -256,10 +306,15 @@ class _ChatInputState extends State<ChatInput> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
       leading: CircleAvatar(
         radius: 20,
-        backgroundColor: color != null ? color.withValues(alpha: 0.15) : theme.colorScheme.surfaceContainerHighest,
-        backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+        backgroundColor: color != null
+            ? color.withValues(alpha: 0.15)
+            : theme.colorScheme.surfaceContainerHighest,
+        backgroundImage: adaptiveImageProvider(avatarUrl),
         child: avatarUrl == null || avatarUrl.isEmpty
-            ? Icon(icon ?? Icons.person, color: color ?? theme.colorScheme.onSurfaceVariant)
+            ? Icon(
+                icon ?? Icons.person,
+                color: color ?? theme.colorScheme.onSurfaceVariant,
+              )
             : null,
       ),
       title: Text(
@@ -299,20 +354,20 @@ class _ChatInputState extends State<ChatInput> {
       return CircleAvatar(
         radius: 18,
         backgroundColor: Colors.amber[100],
-        child: Icon(
-          Icons.auto_stories,
-          size: 20,
-          color: Colors.amber[900],
-        ),
+        child: Icon(Icons.auto_stories, size: 20, color: Colors.amber[900]),
       );
     } else {
-      final char = widget.allAvailableCharacters.firstWhereOrNull((c) => c.id == _selectedSenderId);
+      final char = widget.allAvailableCharacters.firstWhereOrNull(
+        (c) => c.id == _selectedSenderId,
+      );
       final avatarUrl = char?.avatarPath;
-      final initials = char != null && char.name.isNotEmpty ? char.name[0].toUpperCase() : '?';
+      final initials = char != null && char.name.isNotEmpty
+          ? char.name[0].toUpperCase()
+          : '?';
       return CircleAvatar(
         radius: 18,
         backgroundColor: theme.colorScheme.primaryContainer,
-        backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+        backgroundImage: adaptiveImageProvider(avatarUrl),
         child: avatarUrl == null || avatarUrl.isEmpty
             ? Text(
                 initials,
@@ -336,29 +391,29 @@ class _ChatInputState extends State<ChatInput> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Attachment list
-        if (_selectedAttachmentPaths.isNotEmpty)
+        if (_selectedAttachments.isNotEmpty)
           Container(
             height: 80,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.3,
+            ),
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              itemCount: _selectedAttachmentPaths.length,
+              itemCount: _selectedAttachments.length,
               itemBuilder: (context, index) {
-                final path = _selectedAttachmentPaths[index];
+                final attachment = _selectedAttachments[index];
                 return Padding(
                   padding: const EdgeInsets.only(right: 8.0),
                   child: Stack(
                     children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          image: DecorationImage(
-                            image: NetworkImage(path),
-                            fit: BoxFit.cover,
-                          ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(
+                          attachment.bytes,
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.cover,
                         ),
                       ),
                       Positioned(
@@ -419,10 +474,13 @@ class _ChatInputState extends State<ChatInput> {
                     hintText: _selectedSenderId == 'dm'
                         ? '以旁白视角描写场景/环境变化...'
                         : (_selectedSenderId != null
-                            ? '扮演角色发言...'
-                            : loc.get('typeMessage')),
+                              ? '扮演角色发言...'
+                              : loc.get('typeMessage')),
                     border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                   onSubmitted: (_) => _handleSend(),
                 ),
@@ -447,4 +505,23 @@ class _ChatInputState extends State<ChatInput> {
       ],
     );
   }
+}
+
+class _PendingAttachment {
+  final Uint8List bytes;
+  final String mimeType;
+
+  const _PendingAttachment({required this.bytes, required this.mimeType});
+
+  MessageAttachment toMessageAttachment() {
+    return MessageAttachment(path: base64Encode(bytes), mimeType: mimeType);
+  }
+}
+
+String _mimeTypeFromPath(String path) {
+  final lower = path.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  return 'image/jpeg';
 }

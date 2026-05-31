@@ -1,82 +1,185 @@
 import 'dart:convert';
 import 'package:injectable/injectable.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
+import '../../../core/constants/app_constants.dart';
 import 'database_service.dart';
 
 @lazySingleton
 class ExportService {
+  static const _databaseTables = [
+    'characters',
+    'world_books',
+    'world_book_entries',
+    'chats',
+    'messages',
+    'chat_characters',
+    'chat_world_books',
+    'character_world_books',
+    'story_states',
+    'settings',
+  ];
+
+  static const _deleteOrder = [
+    'messages',
+    'story_states',
+    'chat_characters',
+    'chat_world_books',
+    'character_world_books',
+    'world_book_entries',
+    'chats',
+    'characters',
+    'world_books',
+    'settings',
+  ];
+
+  static const _insertOrder = [
+    'world_books',
+    'characters',
+    'chats',
+    'world_book_entries',
+    'character_world_books',
+    'chat_characters',
+    'chat_world_books',
+    'story_states',
+    'messages',
+    'settings',
+  ];
+
+  static const _preferenceKeys = [
+    AppConstants.keyThemeMode,
+    AppConstants.keyLanguage,
+    AppConstants.keyPrimaryColor,
+    AppConstants.keyUsername,
+    AppConstants.keyUserDescription,
+    AppConstants.keyDefaultProvider,
+    AppConstants.keyProviderProfiles,
+    AppConstants.keyDefaultProviderProfileId,
+    AppConstants.keyOpenaiApiKey,
+    AppConstants.keyOpenaiBaseUrl,
+    AppConstants.keyOpenaiModel,
+    AppConstants.keyAnthropicApiKey,
+    AppConstants.keyAnthropicBaseUrl,
+    AppConstants.keyAnthropicModel,
+    AppConstants.keyGeminiApiKey,
+    AppConstants.keyGeminiBaseUrl,
+    AppConstants.keyGeminiModel,
+    AppConstants.keyMimoApiKey,
+    AppConstants.keyMimoBaseUrl,
+    AppConstants.keyMimoModel,
+    AppConstants.keyTokenPlanApiKey,
+    AppConstants.keyTokenPlanBaseUrl,
+    AppConstants.keyTokenPlanModel,
+    AppConstants.keyDeepseekApiKey,
+    AppConstants.keyDeepseekBaseUrl,
+    AppConstants.keyDeepseekModel,
+  ];
+
   Future<String> exportBackup() async {
     final db = await DatabaseService.database;
-    
-    final characters = await db.query('characters');
-    final chats = await db.query('chats');
-    final messages = await db.query('messages');
-    final worldBooks = await db.query('world_books');
-    final worldBookEntries = await db.query('world_book_entries');
-    final settings = await db.query('settings');
+    final preferences = await _exportPreferences();
+    final tables = <String, List<Map<String, dynamic>>>{};
+
+    for (final table in _databaseTables) {
+      tables[table] = await db.query(table);
+    }
 
     final backup = {
-      'version': 1,
+      'version': 2,
       'exported_at': DateTime.now().toIso8601String(),
-      'characters': characters,
-      'chats': chats,
-      'messages': messages,
-      'world_books': worldBooks,
-      'world_book_entries': worldBookEntries,
-      'settings': settings,
+      'preferences': preferences,
+      ...tables,
     };
 
     return const JsonEncoder.withIndent('  ').convert(backup);
   }
 
   Future<void> importBackup(String jsonContent) async {
-    final Map<String, dynamic> backup = jsonDecode(jsonContent);
-    
+    final decoded = jsonDecode(jsonContent);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Invalid backup file format: root must be an object',
+      );
+    }
+    final backup = decoded;
+
     if (!backup.containsKey('version')) {
-      throw const FormatException('Invalid backup file format: missing version');
+      throw const FormatException(
+        'Invalid backup file format: missing version',
+      );
     }
 
     final db = await DatabaseService.database;
 
     await db.transaction((txn) async {
-      // Delete in correct order to respect foreign keys (messages first, then chats/characters, then world books)
-      await txn.delete('messages');
-      await txn.delete('chats');
-      await txn.delete('characters');
-      await txn.delete('world_book_entries');
-      await txn.delete('world_books');
-      await txn.delete('settings');
+      for (final table in _deleteOrder) {
+        await txn.delete(table);
+      }
 
-      // Insert in reverse dependency order
-      if (backup['world_books'] != null) {
-        for (var row in List<Map<String, dynamic>>.from(backup['world_books'])) {
-          await txn.insert('world_books', row);
-        }
-      }
-      if (backup['world_book_entries'] != null) {
-        for (var row in List<Map<String, dynamic>>.from(backup['world_book_entries'])) {
-          await txn.insert('world_book_entries', row);
-        }
-      }
-      if (backup['characters'] != null) {
-        for (var row in List<Map<String, dynamic>>.from(backup['characters'])) {
-          await txn.insert('characters', row);
-        }
-      }
-      if (backup['chats'] != null) {
-        for (var row in List<Map<String, dynamic>>.from(backup['chats'])) {
-          await txn.insert('chats', row);
-        }
-      }
-      if (backup['messages'] != null) {
-        for (var row in List<Map<String, dynamic>>.from(backup['messages'])) {
-          await txn.insert('messages', row);
-        }
-      }
-      if (backup['settings'] != null) {
-        for (var row in List<Map<String, dynamic>>.from(backup['settings'])) {
-          await txn.insert('settings', row);
+      for (final table in _insertOrder) {
+        final rows = backup[table];
+        if (rows is List) {
+          for (final row in rows) {
+            await txn.insert(
+              table,
+              Map<String, dynamic>.from(row as Map),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
         }
       }
     });
+
+    final preferences = backup['preferences'] ?? backup['shared_preferences'];
+    if (preferences is Map) {
+      await _importPreferences(Map<String, dynamic>.from(preferences));
+    }
+  }
+
+  Future<void> clearAllData() async {
+    final db = await DatabaseService.database;
+    await db.transaction((txn) async {
+      for (final table in _deleteOrder) {
+        await txn.delete(table);
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in _preferenceKeys) {
+      await prefs.remove(key);
+    }
+  }
+
+  Future<Map<String, Object?>> _exportPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    final values = <String, Object?>{};
+    for (final key in _preferenceKeys) {
+      final value = prefs.get(key);
+      if (value != null) {
+        values[key] = value;
+      }
+    }
+    return values;
+  }
+
+  Future<void> _importPreferences(Map<String, dynamic> values) async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in _preferenceKeys) {
+      await prefs.remove(key);
+    }
+    for (final entry in values.entries) {
+      if (!_preferenceKeys.contains(entry.key)) continue;
+      final value = entry.value;
+      if (value is String) {
+        await prefs.setString(entry.key, value);
+      } else if (value is bool) {
+        await prefs.setBool(entry.key, value);
+      } else if (value is int) {
+        await prefs.setInt(entry.key, value);
+      } else if (value is double) {
+        await prefs.setDouble(entry.key, value);
+      } else if (value is List) {
+        await prefs.setStringList(entry.key, value.cast<String>());
+      }
+    }
   }
 }

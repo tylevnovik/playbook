@@ -9,6 +9,7 @@ import '../../../domain/entities/character.dart';
 import '../../../domain/entities/world_book.dart';
 import '../../../domain/repositories/character_repository.dart';
 import '../../../domain/repositories/world_book_repository.dart';
+import '../../common/widgets/adaptive_image.dart';
 import 'bloc/character_edit_bloc.dart';
 
 class CharacterEditPage extends StatefulWidget {
@@ -34,6 +35,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
   List<String> _tags = [];
   List<WorldBook> _worldBooks = [];
   bool _isLoadingWorldBooks = true;
+  Character? _loadedCharacter;
 
   @override
   void initState() {
@@ -116,6 +118,7 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
           }
           if (state is CharacterEditLoaded && state.character != null) {
             final char = state.character!;
+            _loadedCharacter = char;
             _nameController.text = char.name;
             _descController.text = char.description;
             _greetingController.text = char.greeting;
@@ -162,9 +165,9 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                               backgroundColor: Theme.of(
                                 context,
                               ).colorScheme.primaryContainer,
-                              backgroundImage: _avatarPath != null
-                                  ? NetworkImage(_avatarPath!)
-                                  : null,
+                              backgroundImage: adaptiveImageProvider(
+                                _avatarPath,
+                              ),
                               child: _avatarPath == null
                                   ? Icon(
                                       Icons.camera_alt,
@@ -257,11 +260,14 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                                 children: [
                                   Text(
                                     loc.get('worldBook'),
-                                    style: Theme.of(context).textTheme.titleSmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleSmall,
                                   ),
                                   const SizedBox(height: 8),
                                   InkWell(
-                                    onTap: () => _showWorldBookSelectionDialog(context),
+                                    onTap: () =>
+                                        _showWorldBookSelectionDialog(context),
                                     borderRadius: BorderRadius.circular(8),
                                     child: Container(
                                       width: double.infinity,
@@ -271,7 +277,9 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                                       ),
                                       decoration: BoxDecoration(
                                         border: Border.all(
-                                          color: Theme.of(context).colorScheme.outlineVariant,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.outlineVariant,
                                         ),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
@@ -280,13 +288,19 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                                               children: [
                                                 Icon(
                                                   Icons.book_outlined,
-                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
                                                 ),
                                                 const SizedBox(width: 8),
                                                 Text(
-                                                  loc.get('selectWorldBookToLink'),
+                                                  loc.get(
+                                                    'selectWorldBookToLink',
+                                                  ),
                                                   style: TextStyle(
-                                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
                                                   ),
                                                 ),
                                               ],
@@ -294,34 +308,50 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                                           : Wrap(
                                               spacing: 8.0,
                                               runSpacing: 4.0,
-                                              crossAxisAlignment: WrapCrossAlignment.center,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
                                               children: [
-                                                ..._selectedWorldBookIds.map((id) {
-                                                  final book = _worldBooks.firstWhere(
-                                                    (b) => b.id == id,
-                                                    orElse: () => WorldBook(
-                                                      id: id,
-                                                      name: '未知世界书',
-                                                      description: '',
-                                                      createdAt: DateTime.now(),
-                                                      updatedAt: DateTime.now(),
-                                                    ),
-                                                  );
+                                                ..._selectedWorldBookIds.map((
+                                                  id,
+                                                ) {
+                                                  final book = _worldBooks
+                                                      .firstWhere(
+                                                        (b) => b.id == id,
+                                                        orElse: () => WorldBook(
+                                                          id: id,
+                                                          name: '未知世界书',
+                                                          description: '',
+                                                          createdAt:
+                                                              DateTime.now(),
+                                                          updatedAt:
+                                                              DateTime.now(),
+                                                        ),
+                                                      );
                                                   return Chip(
                                                     label: Text(book.name),
                                                     onDeleted: () {
                                                       setState(() {
-                                                        _selectedWorldBookIds.remove(id);
+                                                        _selectedWorldBookIds
+                                                            .remove(id);
                                                       });
                                                     },
                                                   );
                                                 }),
                                                 IconButton(
-                                                  icon: const Icon(Icons.add_circle_outline, size: 24),
-                                                  onPressed: () => _showWorldBookSelectionDialog(context),
-                                                  color: Theme.of(context).colorScheme.primary,
+                                                  icon: const Icon(
+                                                    Icons.add_circle_outline,
+                                                    size: 24,
+                                                  ),
+                                                  onPressed: () =>
+                                                      _showWorldBookSelectionDialog(
+                                                        context,
+                                                      ),
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.primary,
                                                   padding: EdgeInsets.zero,
-                                                  constraints: const BoxConstraints(),
+                                                  constraints:
+                                                      const BoxConstraints(),
                                                 ),
                                               ],
                                             ),
@@ -394,8 +424,12 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                                         : _promptController.text.trim(),
                                     tags: _tags,
                                     worldBookIds: _selectedWorldBookIds,
-                                    createdAt: DateTime.now(),
+                                    createdAt:
+                                        _loadedCharacter?.createdAt ??
+                                        DateTime.now(),
                                     updatedAt: DateTime.now(),
+                                    lastChattedAt:
+                                        _loadedCharacter?.lastChattedAt,
                                   );
                                   context.read<CharacterEditBloc>().add(
                                     SaveCharacter(char),
@@ -430,10 +464,14 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: _worldBooks.map((book) {
-                          final isSelected = _selectedWorldBookIds.contains(book.id);
+                          final isSelected = _selectedWorldBookIds.contains(
+                            book.id,
+                          );
                           return CheckboxListTile(
                             title: Text(book.name),
-                            subtitle: (book.description != null && book.description!.isNotEmpty)
+                            subtitle:
+                                (book.description != null &&
+                                    book.description!.isNotEmpty)
                                 ? Text(
                                     book.description!,
                                     maxLines: 1,

@@ -47,7 +47,9 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Either<Failure, List<Chat>>> getChatsForCharacter(String characterId) async {
+  Future<Either<Failure, List<Chat>>> getChatsForCharacter(
+    String characterId,
+  ) async {
     try {
       final maps = await _chatDao.getByCharacterId(characterId);
       return Right(maps.map(ChatModel.fromMap).toList());
@@ -117,15 +119,20 @@ class ChatRepositoryImpl implements ChatRepository {
       } else {
         await _messageDao.update(message.id, MessageModel.toMap(message));
       }
-      
+
       // Update chat updatedAt timestamp
       final chatMap = await _chatDao.getById(message.chatId);
       if (chatMap != null) {
         final chat = ChatModel.fromMap(chatMap);
-        final updatedChat = chat.copyWith(updatedAt: DateTime.now());
+        final now = DateTime.now();
+        final updatedChat = chat.copyWith(updatedAt: now);
         await _chatDao.update(chat.id, ChatModel.toMap(updatedChat));
+        if (message.role != MessageRole.system &&
+            !message.id.startsWith('greeting_')) {
+          await _chatDao.touchChatCharacters(message.chatId, now);
+        }
       }
-      
+
       return Right(message);
     } catch (e) {
       return Left(DatabaseFailure(e.toString()));
@@ -133,7 +140,10 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Either<Failure, List<Message>>> getBranchMessages(String chatId, String? leafMessageId) async {
+  Future<Either<Failure, List<Message>>> getBranchMessages(
+    String chatId,
+    String? leafMessageId,
+  ) async {
     try {
       final maps = await _messageDao.getBranch(chatId, leafMessageId);
       return Right(maps.map(MessageModel.fromMap).toList());
@@ -143,7 +153,10 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Either<Failure, List<Message>>> getMessageBranches(String chatId, String parentId) async {
+  Future<Either<Failure, List<Message>>> getMessageBranches(
+    String chatId,
+    String parentId,
+  ) async {
     try {
       final maps = await _messageDao.getChildren(parentId);
       return Right(maps.map(MessageModel.fromMap).toList());
@@ -153,7 +166,10 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Either<Failure, void>> toggleMessageCanon(String messageId, bool isCanon) async {
+  Future<Either<Failure, void>> toggleMessageCanon(
+    String messageId,
+    bool isCanon,
+  ) async {
     try {
       await _messageDao.setMessageCanon(messageId, isCanon);
       return const Right(null);

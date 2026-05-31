@@ -8,6 +8,7 @@ import '../../../domain/entities/chat.dart';
 import '../../../domain/repositories/chat_repository.dart';
 import '../../common/widgets/desktop_chat_sidebar.dart';
 import '../../common/widgets/responsive_layout.dart';
+import '../../common/widgets/adaptive_image.dart';
 import 'bloc/home_bloc.dart';
 
 class HomePage extends StatelessWidget {
@@ -38,9 +39,7 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
     final loc = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.get('chats')),
-      ),
+      appBar: AppBar(title: Text(loc.get('chats'))),
       body: Column(
         children: [
           // 搜索框
@@ -62,7 +61,7 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
               },
             ),
           ),
-          
+
           Expanded(
             child: BlocBuilder<HomeBloc, HomeState>(
               builder: (context, state) {
@@ -81,13 +80,16 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
                     final chatCharacters = state.characters
                         .where((c) => chat.characterIds.contains(c.id))
                         .toList();
-                    final nameMatch = chatCharacters.any((c) => c.name
-                        .toLowerCase()
-                        .contains(_searchQuery.toLowerCase()));
-                    final summaryMatch = chat.summary != null &&
-                        chat.summary!
-                            .toLowerCase()
-                            .contains(_searchQuery.toLowerCase());
+                    final nameMatch = chatCharacters.any(
+                      (c) => c.name.toLowerCase().contains(
+                        _searchQuery.toLowerCase(),
+                      ),
+                    );
+                    final summaryMatch =
+                        chat.summary != null &&
+                        chat.summary!.toLowerCase().contains(
+                          _searchQuery.toLowerCase(),
+                        );
                     return nameMatch || summaryMatch;
                   }).toList();
 
@@ -133,7 +135,9 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
                           displayName = chatCharacters.first.name;
                           displayAvatar = chatCharacters.first.avatarPath;
                         } else {
-                          displayName = chatCharacters.map((c) => c.name).join(', ');
+                          displayName = chatCharacters
+                              .map((c) => c.name)
+                              .join(', ');
                           displayAvatar = chatCharacters.first.avatarPath;
                         }
                       }
@@ -143,14 +147,18 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
                         child: ListTile(
                           leading: CircleAvatar(
                             backgroundColor: theme.colorScheme.primaryContainer,
-                            backgroundImage: displayAvatar != null && displayAvatar.isNotEmpty
-                                ? NetworkImage(displayAvatar)
-                                : null,
-                            child: displayAvatar == null || displayAvatar.isEmpty
+                            backgroundImage: adaptiveImageProvider(
+                              displayAvatar,
+                            ),
+                            child:
+                                displayAvatar == null || displayAvatar.isEmpty
                                 ? Text(
-                                    displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+                                    displayName.isNotEmpty
+                                        ? displayName[0].toUpperCase()
+                                        : '?',
                                     style: TextStyle(
-                                      color: theme.colorScheme.onPrimaryContainer,
+                                      color:
+                                          theme.colorScheme.onPrimaryContainer,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   )
@@ -167,15 +175,16 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
                                 (chatCharacters.length > 1
                                     ? '群聊 (${chatCharacters.length}个角色)'
                                     : (chatCharacters.isNotEmpty
-                                        ? chatCharacters.first.description
-                                        : '无参与角色')),
+                                          ? chatCharacters.first.description
+                                          : '无参与角色')),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           onTap: () => context.push('/chat/${chat.id}'),
                           trailing: IconButton(
                             icon: const Icon(Icons.delete_outline),
-                            onPressed: () => _confirmDelete(context, chat, displayName),
+                            onPressed: () =>
+                                _confirmDelete(context, chat, displayName),
                           ),
                         ),
                       );

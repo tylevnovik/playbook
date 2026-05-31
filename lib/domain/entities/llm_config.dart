@@ -25,8 +25,42 @@ class LlmConfig extends Equatable {
     this.contextWindow = 8000,
   });
 
+  LlmConfig copyWith({
+    String? providerId,
+    String? providerName,
+    LlmProviderType? providerType,
+    String? apiKey,
+    String? baseUrl,
+    String? model,
+    double? temperature,
+    int? maxTokens,
+    int? contextWindow,
+  }) {
+    return LlmConfig(
+      providerId: providerId ?? this.providerId,
+      providerName: providerName ?? this.providerName,
+      providerType: providerType ?? this.providerType,
+      apiKey: apiKey ?? this.apiKey,
+      baseUrl: baseUrl ?? this.baseUrl,
+      model: model ?? this.model,
+      temperature: temperature ?? this.temperature,
+      maxTokens: maxTokens ?? this.maxTokens,
+      contextWindow: contextWindow ?? this.contextWindow,
+    );
+  }
+
   @override
-  List<Object?> get props => [providerId, providerName, providerType, model];
+  List<Object?> get props => [
+    providerId,
+    providerName,
+    providerType,
+    apiKey,
+    baseUrl,
+    model,
+    temperature,
+    maxTokens,
+    contextWindow,
+  ];
 }
 
 class LlmProviderProfile extends Equatable {

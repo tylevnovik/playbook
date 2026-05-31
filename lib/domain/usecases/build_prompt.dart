@@ -6,6 +6,7 @@ import '../entities/character.dart';
 import '../entities/message.dart';
 import '../entities/llm_config.dart';
 import '../entities/story_state.dart';
+import '../entities/world_book.dart';
 import '../repositories/world_book_repository.dart';
 import '../repositories/story_state_repository.dart';
 
@@ -27,6 +28,7 @@ class BuildPrompt {
     required LlmConfig config,
     String? username,
     String? userDescription,
+    String? systemPromptOverride,
     String? summary,
     List<Character> allAvailableCharacters = const [],
   }) async {
@@ -34,20 +36,31 @@ class BuildPrompt {
     int tokenBudget = config.contextWindow - config.maxTokens;
 
     // 1. System prompt
-    final systemPrompt = _buildSystemPrompt(activeCharacter, allCharacters, username, userDescription);
-    promptMessages.add(Message(
-      id: 'system',
-      chatId: '',
-      role: MessageRole.system,
-      content: systemPrompt,
-      createdAt: DateTime.now(),
-    ));
+    final systemPrompt = _buildSystemPrompt(
+      activeCharacter,
+      allCharacters,
+      username,
+      userDescription,
+      systemPromptOverride,
+    );
+    promptMessages.add(
+      Message(
+        id: 'system',
+        chatId: '',
+        role: MessageRole.system,
+        content: systemPrompt,
+        createdAt: DateTime.now(),
+      ),
+    );
     tokenBudget -= TokenEstimator.estimate(systemPrompt);
 
     // 2. World book entries (if linked)
     if (worldBookIds.isNotEmpty) {
-      final allMatchedEntries = <dynamic>[];
-      final recentText = messages.reversed.take(5).map((m) => m.content).join(' ');
+      final allMatchedEntries = <WorldBookEntry>[];
+      final recentText = messages.reversed
+          .take(12)
+          .map((m) => m.content)
+          .join(' ');
       for (final wbId in worldBookIds) {
         final entriesResult = await worldBookRepository.matchEntries(
           wbId,
@@ -60,7 +73,7 @@ class BuildPrompt {
       }
 
       if (allMatchedEntries.isNotEmpty) {
-        final uniqueEntries = <String, dynamic>{};
+        final uniqueEntries = <String, WorldBookEntry>{};
         for (final entry in allMatchedEntries) {
           final existing = uniqueEntries[entry.id];
           if (existing == null || entry.priority > existing.priority) {
@@ -70,32 +83,62 @@ class BuildPrompt {
         final sortedEntries = uniqueEntries.values.toList()
           ..sort((a, b) => b.priority.compareTo(a.priority));
 
-        final limitedEntries = sortedEntries.take(5).toList();
+        final selectedEntries = <WorldBookEntry>[];
+        var worldContextTokens = 0;
+        for (final entry in sortedEntries) {
+          final entryTokens = TokenEstimator.estimate(entry.content);
+          if (selectedEntries.isNotEmpty &&
+              worldContextTokens + entryTokens > 1200) {
+            continue;
+          }
+          selectedEntries.add(entry);
+          worldContextTokens += entryTokens;
+          if (selectedEntries.length >= 12) break;
+        }
 
-        final worldContext = limitedEntries.map((e) => e.content).join('\n\n');
+        final worldContext = selectedEntries.map((e) => e.content).join('\n\n');
         tokenBudget -= TokenEstimator.estimate(worldContext);
         if (tokenBudget > 0) {
-          promptMessages.add(Message(
-            id: 'world_context',
-            chatId: '',
-            role: MessageRole.system,
-            content: '## World Context\n$worldContext',
-            createdAt: DateTime.now(),
-          ));
+          promptMessages.add(
+            Message(
+              id: 'world_context',
+              chatId: '',
+              role: MessageRole.system,
+              content: '## World Context\n$worldContext',
+              createdAt: DateTime.now(),
+            ),
+          );
         }
       }
     }
 
     // 2.5 Dynamic Story States
-    final storyStatesResult = await storyStateRepository.getActiveStoryStates(chatId);
-    final activeStates = storyStatesResult.fold((_) => <StoryState>[], (list) => list);
+    final storyStatesResult = await storyStateRepository.getActiveStoryStates(
+      chatId,
+    );
+    final activeStates = storyStatesResult.fold(
+      (_) => <StoryState>[],
+      (list) => list,
+    );
     if (activeStates.isNotEmpty) {
-      final characterStates = activeStates.where((s) => s.category == StoryStateCategory.character);
-      final locationStates = activeStates.where((s) => s.category == StoryStateCategory.location);
-      final eventStates = activeStates.where((s) => s.category == StoryStateCategory.event);
-      final relationshipStates = activeStates.where((s) => s.category == StoryStateCategory.relationship);
-      final tabooStates = activeStates.where((s) => s.category == StoryStateCategory.taboo);
-      final styleStates = activeStates.where((s) => s.category == StoryStateCategory.style);
+      final characterStates = activeStates.where(
+        (s) => s.category == StoryStateCategory.character,
+      );
+      final locationStates = activeStates.where(
+        (s) => s.category == StoryStateCategory.location,
+      );
+      final eventStates = activeStates.where(
+        (s) => s.category == StoryStateCategory.event,
+      );
+      final relationshipStates = activeStates.where(
+        (s) => s.category == StoryStateCategory.relationship,
+      );
+      final tabooStates = activeStates.where(
+        (s) => s.category == StoryStateCategory.taboo,
+      );
+      final styleStates = activeStates.where(
+        (s) => s.category == StoryStateCategory.style,
+      );
 
       final stateBuffer = StringBuffer();
       stateBuffer.writeln('## Current Story & World States');
@@ -140,13 +183,15 @@ class BuildPrompt {
       final statesContext = stateBuffer.toString();
       tokenBudget -= TokenEstimator.estimate(statesContext);
       if (tokenBudget > 0) {
-        promptMessages.add(Message(
-          id: 'story_states_context',
-          chatId: '',
-          role: MessageRole.system,
-          content: statesContext,
-          createdAt: DateTime.now(),
-        ));
+        promptMessages.add(
+          Message(
+            id: 'story_states_context',
+            chatId: '',
+            role: MessageRole.system,
+            content: statesContext,
+            createdAt: DateTime.now(),
+          ),
+        );
       }
     }
 
@@ -154,18 +199,23 @@ class BuildPrompt {
     if (summary != null && summary.isNotEmpty) {
       tokenBudget -= TokenEstimator.estimate(summary);
       if (tokenBudget > 0) {
-        promptMessages.add(Message(
-          id: 'summary',
-          chatId: '',
-          role: MessageRole.system,
-          content: '## Previous Conversation Summary\n$summary',
-          createdAt: DateTime.now(),
-        ));
+        promptMessages.add(
+          Message(
+            id: 'summary',
+            chatId: '',
+            role: MessageRole.system,
+            content: '## Previous Conversation Summary\n$summary',
+            createdAt: DateTime.now(),
+          ),
+        );
       }
     }
 
     // 4. Recent messages (fit as many as budget allows)
-    final recentMessages = messages.reversed.take(config.contextWindow ~/ 200).toList().reversed;
+    final recentMessages = messages.reversed
+        .take(config.contextWindow ~/ 200)
+        .toList()
+        .reversed;
     final userName = username ?? 'User';
     for (final msg in recentMessages) {
       final msgTokens = TokenEstimator.estimate(msg.content);
@@ -177,8 +227,11 @@ class BuildPrompt {
       if (msg.senderId == 'dm') {
         prefix = '[DM]';
       } else if (msg.senderId != null) {
-        final char = allCharacters.firstWhereOrNull((c) => c.id == msg.senderId) ??
-            allAvailableCharacters.firstWhereOrNull((c) => c.id == msg.senderId);
+        final char =
+            allCharacters.firstWhereOrNull((c) => c.id == msg.senderId) ??
+            allAvailableCharacters.firstWhereOrNull(
+              (c) => c.id == msg.senderId,
+            );
         if (char != null) {
           prefix = '[${char.name}]';
         } else {
@@ -188,7 +241,9 @@ class BuildPrompt {
         prefix = '[$userName]';
       }
 
-      final formattedContent = msg.content.trim().startsWith('[') ? msg.content : '$prefix: ${msg.content}';
+      final formattedContent = msg.content.trim().startsWith('[')
+          ? msg.content
+          : '$prefix: ${msg.content}';
       promptMessages.add(msg.copyWith(content: formattedContent));
     }
 
@@ -200,16 +255,19 @@ class BuildPrompt {
     List<Character> allCharacters,
     String? username,
     String? userDescription,
+    String? systemPromptOverride,
   ) {
     final userName = username ?? 'User';
     final userDesc = userDescription ?? '';
-    final customPrompt = activeCharacter.systemPrompt ?? '';
-    
+    final customPrompt = systemPromptOverride?.trim().isNotEmpty == true
+        ? systemPromptOverride!.trim()
+        : activeCharacter.systemPrompt ?? '';
+
     final otherChars = allCharacters.where((c) => c.id != activeCharacter.id);
     final otherCharsPrompt = otherChars.isNotEmpty
         ? '\n## Other Characters in this Group Chat\n${otherChars.map((c) => '- Name: ${c.name}\n  Description: ${c.description}').join('\n')}'
         : '';
-    
+
     return '''You are a group chat roleplay orchestrator and narrator (DM).
 Stay in character at all times. You can write narrations or describe scenes as [DM], and speak/act as any of the characters in the group chat:
 - Name: ${activeCharacter.name} (Primary character)

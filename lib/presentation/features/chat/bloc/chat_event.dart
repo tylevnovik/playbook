@@ -18,11 +18,28 @@ class SendChatMessage extends ChatEvent {
   final String content;
   final List<MessageAttachment>? attachments;
   final String? senderId;
+  final double? temperature;
+  final int? maxTokens;
+  final String? systemPromptOverride;
 
-  SendChatMessage(this.content, {this.attachments, this.senderId});
+  SendChatMessage(
+    this.content, {
+    this.attachments,
+    this.senderId,
+    this.temperature,
+    this.maxTokens,
+    this.systemPromptOverride,
+  });
 
   @override
-  List<Object?> get props => [content, attachments, senderId];
+  List<Object?> get props => [
+    content,
+    attachments,
+    senderId,
+    temperature,
+    maxTokens,
+    systemPromptOverride,
+  ];
 }
 
 class SwitchChatBranch extends ChatEvent {

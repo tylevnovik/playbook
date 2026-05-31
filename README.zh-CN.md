@@ -80,6 +80,53 @@ Playbook 是一个基于 Flutter 开发的现代、响应式且功能丰富的�
 
 ---
 
+## 上下文构造机制与工作流
+
+为了在长文本对话中保持角色的设定一致性、世界观完整性并符合当前的故事状态，Playbook 采用了一套精细的上下文动态组装与 Token 预算管理机制。每次向 AI 发起对话请求时，系统都会实时运行以下上下文构建流程：
+
+```mermaid
+graph TD
+    Start["1. 用户发送新消息 (Trigger SendChatMessage)"] --> InitBudget["2. 初始化 Token 预算<br/>budget = contextWindow - maxTokens"]
+    
+    InitBudget --> GenSystem["3. 构建 System Prompt<br/>(支持单次会话 systemPromptOverride 覆盖角色预设)"]
+    GenSystem --> SubSystemBudget["扣减预算: budget -= TokenEstimator(systemPrompt)"]
+    
+    SubSystemBudget --> FetchWorldBook{"4. 是否关联世界书 (worldBookIds)?"}
+    
+    FetchWorldBook -- 是 --> ExtractRecent["获取最近 12 条消息内容拼接作为检索文本"]
+    ExtractRecent --> MatchEntries["匹配关键字 & 去重"]
+    MatchEntries --> ScoreEntries["算分排序<br/>- 始终开启词 (*, always): +1000分<br/>- 普通词: 词长与频次加权算分<br/>- 按得分与 priority 降序排列"]
+    ScoreEntries --> LimitEntries["预算限制过滤<br/>- 条目数 <= 12<br/>- 总 Token <= 1200"]
+    LimitEntries --> BuildWorldContext["生成 world_context 系统消息"]
+    BuildWorldContext --> SubWbBudget["扣减预算: budget -= TokenEstimator(worldContext)"]
+    SubWbBudget --> FetchStoryState
+    
+    FetchWorldBook -- 否 --> FetchStoryState{"5. 是否有激活的故事状态 (Story States)?"}
+    
+    FetchStoryState -- 是 --> FormatStoryState["按人物/地点/事件/关系/禁忌/风格分类拼接"]
+    FormatStoryState --> BuildStateContext["生成 story_states_context 系统消息"]
+    BuildStateContext --> SubStateBudget["扣减预算: budget -= TokenEstimator(statesContext)"]
+    SubStateBudget --> FetchSummary
+    
+    FetchStoryState -- 否 --> FetchSummary{"6. 是否有对话摘要 (Summary)?"}
+    
+    FetchSummary -- 是 --> BuildSummary["生成 summary 系统消息"]
+    BuildSummary --> SubSummaryBudget["扣减预算: budget -= TokenEstimator(summary)"]
+    SubSummaryBudget --> FillRecentMessages
+    
+    FetchSummary -- 否 --> FillRecentMessages["7. 反向遍历填充历史消息 (Recent Messages)"]
+    
+    FillRecentMessages --> FormatSpeaker["为每条消息添加说话人前缀<br/>(如 [DM], [User], [角色名])"]
+    FormatSpeaker --> FitMessages{"预算 budget 是否足够?"}
+    FitMessages -- 是 --> AddMessage["加入发送队列，更新 budget"]
+    AddMessage --> NextMessage{"还有更早的消息?"}
+    NextMessage -- 是 --> FormatSpeaker
+    NextMessage -- 否 --> OutputList
+    FitMessages -- 否 --> OutputList["8. 组装最终有序消息列表并发起 API 请求"]
+```
+
+---
+
 ## 项目目录结构
 
 ```text

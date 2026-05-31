@@ -218,13 +218,49 @@ class SettingsRepositoryImpl implements SettingsRepository {
         .toList();
     if (profiles.isEmpty) return _defaultProfiles();
 
+    final defaultProfiles = _defaultProfiles();
     final builtInIds = profiles.map((profile) => profile.id).toSet();
-    for (final builtIn in _defaultProfiles()) {
+    for (final builtIn in defaultProfiles) {
       if (!builtInIds.contains(builtIn.id)) {
         profiles.add(builtIn);
       }
     }
-    return profiles;
+    return profiles.map((profile) {
+      LlmProviderProfile? builtIn;
+      for (final item in defaultProfiles) {
+        if (item.id == profile.id && profile.isBuiltIn) {
+          builtIn = item;
+          break;
+        }
+      }
+      if (builtIn == null) return profile;
+
+      final shouldRefreshModel =
+          profile.model.trim().isEmpty ||
+          _isKnownBadBuiltInModel(profile.model);
+      return profile.copyWith(
+        name: builtIn.name,
+        providerType: builtIn.providerType,
+        baseUrl: profile.baseUrl.trim().isEmpty
+            ? builtIn.baseUrl
+            : profile.baseUrl,
+        model: shouldRefreshModel ? builtIn.model : profile.model,
+        contextWindow: shouldRefreshModel
+            ? builtIn.contextWindow
+            : profile.contextWindow,
+        maxTokens: shouldRefreshModel ? builtIn.maxTokens : profile.maxTokens,
+        isBuiltIn: true,
+      );
+    }).toList();
+  }
+
+  bool _isKnownBadBuiltInModel(String model) {
+    return {
+      'gpt-5.5',
+      'claude-opus-4-7',
+      'gemini-3.5-flash',
+      'deepseek-v4-pro',
+    }.contains(model.trim());
   }
 
   List<LlmProviderProfile> _defaultProfiles() {

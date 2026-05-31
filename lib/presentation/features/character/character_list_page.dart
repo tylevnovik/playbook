@@ -14,6 +14,7 @@ import '../../../domain/entities/world_book.dart';
 import '../../../domain/repositories/character_repository.dart';
 import '../../../domain/repositories/chat_repository.dart';
 import '../../../domain/repositories/world_book_repository.dart';
+import '../../common/widgets/adaptive_image.dart';
 import '../home/bloc/home_bloc.dart';
 
 class CharacterListPage extends StatefulWidget {
@@ -40,16 +41,13 @@ class _CharacterListPageState extends State<CharacterListPage> {
 
   Future<void> _loadWorldBooks() async {
     final result = await getIt<WorldBookRepository>().getAllWorldBooks();
-    result.fold(
-      (failure) {},
-      (books) {
-        if (mounted) {
-          setState(() {
-            _worldBooks = books;
-          });
-        }
-      },
-    );
+    result.fold((failure) {}, (books) {
+      if (mounted) {
+        setState(() {
+          _worldBooks = books;
+        });
+      }
+    });
   }
 
   Future<void> _importCharacter() async {
@@ -131,9 +129,9 @@ class _CharacterListPageState extends State<CharacterListPage> {
     if (!mounted) return;
     result.fold(
       (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('发起对话失败: ${failure.message}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('发起对话失败: ${failure.message}')));
       },
       (chat) {
         context.read<HomeBloc>().add(LoadCharacters());
@@ -163,9 +161,9 @@ class _CharacterListPageState extends State<CharacterListPage> {
                   _selectedCharacter = null;
                 }
               });
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('角色删除成功')),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('角色删除成功')));
             },
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
@@ -201,9 +199,9 @@ class _CharacterListPageState extends State<CharacterListPage> {
             tooltip: loc.get('addExampleCharacters'),
             onPressed: () {
               context.read<HomeBloc>().add(CreateExampleCharacters());
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(loc.get('examplesAdded'))),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(loc.get('examplesAdded'))));
             },
           ),
           if (!isDesktop)
@@ -231,13 +229,15 @@ class _CharacterListPageState extends State<CharacterListPage> {
             // 本地搜索过滤
             final characters = state.characters.where((c) {
               if (_searchQuery.trim().isEmpty) return true;
-              final nameMatch =
-                  c.name.toLowerCase().contains(_searchQuery.toLowerCase());
-              final descMatch = c.description
-                  .toLowerCase()
-                  .contains(_searchQuery.toLowerCase());
+              final nameMatch = c.name.toLowerCase().contains(
+                _searchQuery.toLowerCase(),
+              );
+              final descMatch = c.description.toLowerCase().contains(
+                _searchQuery.toLowerCase(),
+              );
               final tagMatch = c.tags.any(
-                  (t) => t.toLowerCase().contains(_searchQuery.toLowerCase()));
+                (t) => t.toLowerCase().contains(_searchQuery.toLowerCase()),
+              );
               return nameMatch || descMatch || tagMatch;
             }).toList();
 
@@ -273,7 +273,9 @@ class _CharacterListPageState extends State<CharacterListPage> {
     // 纠正已选择的角色的最新状态
     Character? currentSelected;
     if (_selectedCharacter != null) {
-      final index = characters.indexWhere((c) => c.id == _selectedCharacter!.id);
+      final index = characters.indexWhere(
+        (c) => c.id == _selectedCharacter!.id,
+      );
       if (index != -1) {
         currentSelected = characters[index];
       }
@@ -327,26 +329,31 @@ class _CharacterListPageState extends State<CharacterListPage> {
 
                           return ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: theme.colorScheme.primaryContainer,
-                              backgroundImage: char.avatarPath != null &&
-                                      char.avatarPath!.isNotEmpty
-                                  ? NetworkImage(char.avatarPath!)
-                                  : null,
-                              child: char.avatarPath == null ||
+                              backgroundColor:
+                                  theme.colorScheme.primaryContainer,
+                              backgroundImage: adaptiveImageProvider(
+                                char.avatarPath,
+                              ),
+                              child:
+                                  char.avatarPath == null ||
                                       char.avatarPath!.isEmpty
                                   ? Text(
                                       char.name.isNotEmpty
                                           ? char.name[0].toUpperCase()
                                           : '?',
                                       style: TextStyle(
-                                        color: theme.colorScheme.onPrimaryContainer,
+                                        color: theme
+                                            .colorScheme
+                                            .onPrimaryContainer,
                                       ),
                                     )
                                   : null,
                             ),
                             title: Text(
                               char.name,
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             subtitle: Text(
                               char.description,
@@ -354,7 +361,8 @@ class _CharacterListPageState extends State<CharacterListPage> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             selected: isSelected,
-                            selectedTileColor: theme.colorScheme.secondaryContainer,
+                            selectedTileColor:
+                                theme.colorScheme.secondaryContainer,
                             onTap: () {
                               setState(() {
                                 _selectedCharacter = char;
@@ -453,10 +461,13 @@ class _CharacterListPageState extends State<CharacterListPage> {
                               flex: 3,
                               child: Container(
                                 color: theme.colorScheme.primaryContainer,
-                                child: char.avatarPath != null &&
+                                child:
+                                    char.avatarPath != null &&
                                         char.avatarPath!.isNotEmpty
-                                    ? Image.network(char.avatarPath!,
-                                        fit: BoxFit.cover)
+                                    ? adaptiveImage(
+                                        char.avatarPath!,
+                                        fit: BoxFit.cover,
+                                      )
                                     : Center(
                                         child: Text(
                                           char.name.isNotEmpty
@@ -464,9 +475,10 @@ class _CharacterListPageState extends State<CharacterListPage> {
                                               : '?',
                                           style: theme.textTheme.displayMedium
                                               ?.copyWith(
-                                            color: theme.colorScheme
-                                                .onPrimaryContainer,
-                                          ),
+                                                color: theme
+                                                    .colorScheme
+                                                    .onPrimaryContainer,
+                                              ),
                                         ),
                                       ),
                               ),
@@ -480,9 +492,10 @@ class _CharacterListPageState extends State<CharacterListPage> {
                                   children: [
                                     Text(
                                       char.name,
-                                      style: theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -531,9 +544,7 @@ class _CharacterListPageState extends State<CharacterListPage> {
               CircleAvatar(
                 radius: 48,
                 backgroundColor: theme.colorScheme.primaryContainer,
-                backgroundImage: char.avatarPath != null && char.avatarPath!.isNotEmpty
-                    ? NetworkImage(char.avatarPath!)
-                    : null,
+                backgroundImage: adaptiveImageProvider(char.avatarPath),
                 child: char.avatarPath == null || char.avatarPath!.isEmpty
                     ? Text(
                         char.name.isNotEmpty ? char.name[0].toUpperCase() : '?',
@@ -561,11 +572,17 @@ class _CharacterListPageState extends State<CharacterListPage> {
                         spacing: 8,
                         runSpacing: 4,
                         children: char.tags
-                            .map((tag) => Chip(
-                                  label: Text(tag, style: const TextStyle(fontSize: 12)),
-                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  padding: EdgeInsets.zero,
-                                ))
+                            .map(
+                              (tag) => Chip(
+                                label: Text(
+                                  tag,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                padding: EdgeInsets.zero,
+                              ),
+                            )
                             .toList(),
                       ),
                   ],
@@ -578,14 +595,26 @@ class _CharacterListPageState extends State<CharacterListPage> {
           const SizedBox(height: 16),
 
           // 核心信息列表
-          _buildInfoSection('人物描述', char.description, Icons.description_outlined),
+          _buildInfoSection(
+            '人物描述',
+            char.description,
+            Icons.description_outlined,
+          ),
           _buildInfoSection('开场白设定', char.greeting, Icons.chat_bubble_outline),
-          
+
           if (char.systemPrompt != null && char.systemPrompt!.isNotEmpty)
-            _buildInfoSection('系统覆盖指令', char.systemPrompt!, Icons.psychology_outlined),
+            _buildInfoSection(
+              '系统覆盖指令',
+              char.systemPrompt!,
+              Icons.psychology_outlined,
+            ),
 
           if (char.exampleMessages != null && char.exampleMessages!.isNotEmpty)
-            _buildInfoSection('对话示例', char.exampleMessages!, Icons.history_edu_outlined),
+            _buildInfoSection(
+              '对话示例',
+              char.exampleMessages!,
+              Icons.history_edu_outlined,
+            ),
 
           // 关联的世界书
           _buildInfoSection(
@@ -606,7 +635,10 @@ class _CharacterListPageState extends State<CharacterListPage> {
                 label: Text(loc.get('startChatWithChar')),
                 onPressed: () => _startChat(char),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                 ),
               ),
               OutlinedButton.icon(
@@ -619,7 +651,10 @@ class _CharacterListPageState extends State<CharacterListPage> {
                   }
                 },
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                 ),
               ),
               OutlinedButton.icon(
@@ -627,7 +662,10 @@ class _CharacterListPageState extends State<CharacterListPage> {
                 label: Text(loc.get('exportCharacter')),
                 onPressed: () => _exportCharacter(char.id),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                 ),
               ),
               OutlinedButton.icon(
@@ -637,7 +675,10 @@ class _CharacterListPageState extends State<CharacterListPage> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: theme.colorScheme.error,
                   side: BorderSide(color: theme.colorScheme.error),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                 ),
               ),
             ],
@@ -727,12 +768,13 @@ class _CharacterListPageState extends State<CharacterListPage> {
                       CircleAvatar(
                         radius: 36,
                         backgroundColor: theme.colorScheme.primaryContainer,
-                        backgroundImage: char.avatarPath != null && char.avatarPath!.isNotEmpty
-                            ? NetworkImage(char.avatarPath!)
-                            : null,
-                        child: char.avatarPath == null || char.avatarPath!.isEmpty
+                        backgroundImage: adaptiveImageProvider(char.avatarPath),
+                        child:
+                            char.avatarPath == null || char.avatarPath!.isEmpty
                             ? Text(
-                                char.name.isNotEmpty ? char.name[0].toUpperCase() : '?',
+                                char.name.isNotEmpty
+                                    ? char.name[0].toUpperCase()
+                                    : '?',
                                 style: theme.textTheme.headlineMedium?.copyWith(
                                   color: theme.colorScheme.onPrimaryContainer,
                                   fontWeight: FontWeight.bold,
@@ -757,11 +799,17 @@ class _CharacterListPageState extends State<CharacterListPage> {
                                 spacing: 6,
                                 runSpacing: 4,
                                 children: char.tags
-                                    .map((t) => Chip(
-                                          label: Text(t, style: const TextStyle(fontSize: 11)),
-                                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                          padding: EdgeInsets.zero,
-                                        ))
+                                    .map(
+                                      (t) => Chip(
+                                        label: Text(
+                                          t,
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                    )
                                     .toList(),
                               ),
                           ],
@@ -773,11 +821,24 @@ class _CharacterListPageState extends State<CharacterListPage> {
                   const Divider(),
                   const SizedBox(height: 16),
 
-                  _buildInfoSection('人物描述', char.description, Icons.description_outlined),
-                  _buildInfoSection('开场白设定', char.greeting, Icons.chat_bubble_outline),
-                  
-                  if (char.systemPrompt != null && char.systemPrompt!.isNotEmpty)
-                    _buildInfoSection('系统覆盖指令', char.systemPrompt!, Icons.psychology_outlined),
+                  _buildInfoSection(
+                    '人物描述',
+                    char.description,
+                    Icons.description_outlined,
+                  ),
+                  _buildInfoSection(
+                    '开场白设定',
+                    char.greeting,
+                    Icons.chat_bubble_outline,
+                  ),
+
+                  if (char.systemPrompt != null &&
+                      char.systemPrompt!.isNotEmpty)
+                    _buildInfoSection(
+                      '系统覆盖指令',
+                      char.systemPrompt!,
+                      Icons.psychology_outlined,
+                    ),
 
                   _buildInfoSection(
                     '关联的世界书',

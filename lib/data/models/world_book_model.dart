@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../domain/entities/world_book.dart';
 
 class WorldBookModel {
@@ -28,7 +30,7 @@ class WorldBookEntryModel {
       id: map['id'] as String,
       worldBookId: map['world_book_id'] as String,
       name: map['name'] as String,
-      keywords: (map['keywords'] as String).split(',').map((k) => k.trim()).toList(),
+      keywords: _decodeKeywords(map['keywords'] as String),
       content: map['content'] as String,
       category: map['category'] as String? ?? 'general',
       priority: map['priority'] as int? ?? 0,
@@ -43,7 +45,7 @@ class WorldBookEntryModel {
       'id': entry.id,
       'world_book_id': entry.worldBookId,
       'name': entry.name,
-      'keywords': entry.keywords.join(','),
+      'keywords': jsonEncode(entry.keywords),
       'content': entry.content,
       'category': entry.category,
       'priority': entry.priority,
@@ -51,5 +53,24 @@ class WorldBookEntryModel {
       'created_at': entry.createdAt.toIso8601String(),
       'updated_at': entry.updatedAt.toIso8601String(),
     };
+  }
+
+  static List<String> _decodeKeywords(String encoded) {
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is List) {
+        return decoded
+            .whereType<String>()
+            .map((keyword) => keyword.trim())
+            .where((keyword) => keyword.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {}
+
+    return encoded
+        .split(',')
+        .map((keyword) => keyword.trim())
+        .where((keyword) => keyword.isNotEmpty)
+        .toList();
   }
 }

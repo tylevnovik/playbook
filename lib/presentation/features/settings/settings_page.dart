@@ -6,7 +6,6 @@ import 'package:file_picker/file_picker.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/utils/file_saver/file_saver.dart';
 import '../../../core/localization/app_localizations.dart';
-import '../../../data/datasources/local/database_service.dart';
 import '../../../data/datasources/local/export_service.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../home/bloc/home_bloc.dart';
@@ -48,15 +47,7 @@ class SettingsPage extends StatelessWidget {
 
     if (confirmed == true) {
       try {
-        final db = await DatabaseService.database;
-        await db.transaction((txn) async {
-          await txn.delete('characters');
-          await txn.delete('chats');
-          await txn.delete('messages');
-          await txn.delete('world_books');
-          await txn.delete('world_book_entries');
-          await txn.delete('settings');
-        });
+        await getIt<ExportService>().clearAllData();
         if (context.mounted) {
           context.read<HomeBloc>().add(LoadCharacters());
           context.read<SettingsBloc>().add(LoadSettings());
