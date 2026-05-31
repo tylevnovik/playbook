@@ -242,4 +242,156 @@ void main() {
       });
     },
   );
+
+  test('buildPrompt supports a chat with no bound characters', () async {
+    const config = LlmConfig(
+      providerType: LlmProviderType.openai,
+      apiKey: 'api-key',
+      baseUrl: 'base-url',
+      model: 'model',
+      contextWindow: 4000,
+      maxTokens: 1000,
+      temperature: 0.7,
+    );
+
+    when(
+      () => mockStoryStateRepository.getActiveStoryStates(any()),
+    ).thenAnswer((_) async => const Right([]));
+
+    final result = await buildPrompt(
+      chatId: 'chat1',
+      activeCharacter: null,
+      allCharacters: const [],
+      worldBookIds: const [],
+      messages: [
+        Message(
+          id: 'msg1',
+          chatId: 'chat1',
+          role: MessageRole.user,
+          content: '帮我整理一个开场场景。',
+          createdAt: DateTime.now(),
+        ),
+      ],
+      config: config,
+      username: 'Alice',
+    );
+
+    expect(result.isRight(), isTrue);
+    result.fold((failure) => fail('Should not return failure'), (
+      promptMessages,
+    ) {
+      final systemMsg = promptMessages.firstWhere((m) => m.id == 'system');
+      expect(systemMsg.content, contains('No character is required'));
+      expect(systemMsg.content, contains('Alice'));
+
+      final userMsg = promptMessages.firstWhere((m) => m.id == 'msg1');
+      expect(userMsg.content, contains('[Alice]'));
+    });
+  });
+
+  test(
+    'buildPrompt keeps summary before world context and debounces matched world book entries',
+    () async {
+      final activeCharacter = Character(
+        id: 'char1',
+        name: 'Test Character',
+        avatarPath: '',
+        description: 'A helpful test character.',
+        greeting: 'Hello!',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+
+      final worldBookEntry = WorldBookEntry(
+        id: 'entry1',
+        worldBookId: 'wb1',
+        name: 'Harbor',
+        keywords: const ['harbor'],
+        content: 'The harbor is controlled by smugglers.',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      var matchCallCount = 0;
+      when(() => mockWorldBookRepository.matchEntries('wb1', any())).thenAnswer(
+        (_) async {
+          matchCallCount += 1;
+          return matchCallCount == 1
+              ? Right([worldBookEntry])
+              : const Right(<WorldBookEntry>[]);
+        },
+      );
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      final firstResult = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: activeCharacter,
+        allCharacters: [activeCharacter],
+        worldBookIds: const ['wb1'],
+        messages: [
+          Message(
+            id: 'msg1',
+            chatId: 'chat1',
+            role: MessageRole.user,
+            content: 'What is happening near the harbor?',
+            createdAt: DateTime.now(),
+          ),
+        ],
+        config: config,
+        summary: 'The party just arrived in town.',
+      );
+
+      firstResult.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final summaryIndex = promptMessages.indexWhere(
+          (m) => m.id == 'summary',
+        );
+        final worldIndex = promptMessages.indexWhere(
+          (m) => m.id == 'world_context',
+        );
+        expect(summaryIndex, greaterThan(0));
+        expect(worldIndex, greaterThan(summaryIndex));
+      });
+
+      final secondResult = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: activeCharacter,
+        allCharacters: [activeCharacter],
+        worldBookIds: const ['wb1'],
+        messages: [
+          Message(
+            id: 'msg2',
+            chatId: 'chat1',
+            role: MessageRole.user,
+            content: 'What should we do next?',
+            createdAt: DateTime.now(),
+          ),
+        ],
+        config: config,
+      );
+
+      secondResult.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final worldContext = promptMessages.firstWhere(
+          (m) => m.id == 'world_context',
+        );
+        expect(worldContext.content, contains('smugglers'));
+      });
+    },
+  );
 }

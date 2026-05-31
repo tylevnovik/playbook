@@ -383,7 +383,7 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
             final chatChars = state.allCharacters
                 .where((c) => chat.characterIds.contains(c.id))
                 .toList();
-            String chatTitle = '未命名会话';
+            String chatTitle = AppLocalizations.of(context)!.get('unnamedChat');
             if (chatChars.isNotEmpty) {
               chatTitle = chatChars.map((c) => c.name).join(', ');
             }

@@ -37,20 +37,43 @@ class DatabaseService {
 
     // Online repair: If the database is already on version 2, but has 'character_id' leftover in 'chats' table
     final chatsTableInfo = await db.rawQuery('PRAGMA table_info(chats)');
-    final hasChatsCharacterId = chatsTableInfo.any((column) => column['name'] == 'character_id');
+    final hasChatsCharacterId = chatsTableInfo.any(
+      (column) => column['name'] == 'character_id',
+    );
     if (hasChatsCharacterId) {
       await db.transaction((txn) async {
-        final existingChats = await txn.query('chats', columns: ['id', 'character_id']);
-        
+        final existingChats = await txn.query(
+          'chats',
+          columns: ['id', 'character_id'],
+        );
+        final hasTitle = chatsTableInfo.any(
+          (column) => column['name'] == 'title',
+        );
+        final hasSummary = chatsTableInfo.any(
+          (column) => column['name'] == 'summary',
+        );
+        final preservedColumns = [
+          'id',
+          if (hasTitle) 'title',
+          if (hasSummary) 'summary',
+          'created_at',
+          'updated_at',
+        ];
+
         await txn.execute('ALTER TABLE chats RENAME TO chats_old');
         await txn.execute('''
           CREATE TABLE chats (
             id TEXT PRIMARY KEY,
+            title TEXT,
+            summary TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
           )
         ''');
-        await txn.execute('INSERT INTO chats (id, created_at, updated_at) SELECT id, created_at, updated_at FROM chats_old');
+        await txn.execute(
+          'INSERT INTO chats (${preservedColumns.join(', ')}) '
+          'SELECT ${preservedColumns.join(', ')} FROM chats_old',
+        );
         await txn.execute('DROP TABLE chats_old');
 
         // Migrate relations to chat_characters just in case
@@ -97,6 +120,7 @@ class DatabaseService {
     await db.execute('''
       CREATE TABLE chats (
         id TEXT PRIMARY KEY,
+        title TEXT,
         summary TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
@@ -203,21 +227,39 @@ class DatabaseService {
     await db.execute(
       'CREATE INDEX idx_entries_worldbook ON world_book_entries(world_book_id)',
     );
-    await db.execute('CREATE INDEX idx_chat_characters_chat ON chat_characters(chat_id)');
-    await db.execute('CREATE INDEX idx_chat_characters_character ON chat_characters(character_id)');
-    await db.execute('CREATE INDEX idx_chat_world_books_chat ON chat_world_books(chat_id)');
-    await db.execute('CREATE INDEX idx_character_world_books_char ON character_world_books(character_id)');
-    await db.execute('CREATE INDEX idx_story_states_chat ON story_states(chat_id)');
+    await db.execute(
+      'CREATE INDEX idx_chat_characters_chat ON chat_characters(chat_id)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_chat_characters_character ON chat_characters(character_id)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_chat_world_books_chat ON chat_world_books(chat_id)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_character_world_books_char ON character_world_books(character_id)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_story_states_chat ON story_states(chat_id)',
+    );
   }
 
-  static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+  static Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
     if (oldVersion < 2) {
       // 1. Check schemas
       final chatsTableInfo = await db.rawQuery('PRAGMA table_info(chats)');
-      final hasChatsCharacterId = chatsTableInfo.any((column) => column['name'] == 'character_id');
+      final hasChatsCharacterId = chatsTableInfo.any(
+        (column) => column['name'] == 'character_id',
+      );
 
       final charsTableInfo = await db.rawQuery('PRAGMA table_info(characters)');
-      final hasCharsWorldBookId = charsTableInfo.any((column) => column['name'] == 'world_book_id');
+      final hasCharsWorldBookId = charsTableInfo.any(
+        (column) => column['name'] == 'world_book_id',
+      );
 
       // 2. Read and cache migration data
       List<Map<String, dynamic>> cachedChats = [];
@@ -227,7 +269,10 @@ class DatabaseService {
 
       List<Map<String, dynamic>> cachedChars = [];
       if (hasCharsWorldBookId) {
-        cachedChars = await db.query('characters', columns: ['id', 'world_book_id']);
+        cachedChars = await db.query(
+          'characters',
+          columns: ['id', 'world_book_id'],
+        );
       }
 
       // 3. Rebuild chats table to drop 'character_id' (NOT NULL constraint)
@@ -236,11 +281,16 @@ class DatabaseService {
         await db.execute('''
           CREATE TABLE chats (
             id TEXT PRIMARY KEY,
+            title TEXT,
+            summary TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
           )
         ''');
-        await db.execute('INSERT INTO chats (id, created_at, updated_at) SELECT id, created_at, updated_at FROM chats_old');
+        await db.execute(
+          'INSERT INTO chats (id, created_at, updated_at) '
+          'SELECT id, created_at, updated_at FROM chats_old',
+        );
         await db.execute('DROP TABLE chats_old');
       }
 
@@ -275,14 +325,24 @@ class DatabaseService {
         )
       ''');
 
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_chat_characters_chat ON chat_characters(chat_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_chat_characters_character ON chat_characters(character_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_chat_world_books_chat ON chat_world_books(chat_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_character_world_books_char ON character_world_books(character_id)');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_chat_characters_chat ON chat_characters(chat_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_chat_characters_character ON chat_characters(character_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_chat_world_books_chat ON chat_world_books(chat_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_character_world_books_char ON character_world_books(character_id)',
+      );
 
       // 5. Add sender_id to messages
       final tableInfo = await db.rawQuery('PRAGMA table_info(messages)');
-      final hasSenderId = tableInfo.any((column) => column['name'] == 'sender_id');
+      final hasSenderId = tableInfo.any(
+        (column) => column['name'] == 'sender_id',
+      );
       if (!hasSenderId) {
         await db.execute('ALTER TABLE messages ADD COLUMN sender_id TEXT');
       }
@@ -353,14 +413,28 @@ class DatabaseService {
           FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
         )
       ''');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_story_states_chat ON story_states(chat_id)');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_story_states_chat ON story_states(chat_id)',
+      );
     }
 
     if (oldVersion < 4) {
       final tableInfo = await db.rawQuery('PRAGMA table_info(messages)');
-      final hasIsCanon = tableInfo.any((column) => column['name'] == 'is_canon');
+      final hasIsCanon = tableInfo.any(
+        (column) => column['name'] == 'is_canon',
+      );
       if (!hasIsCanon) {
-        await db.execute('ALTER TABLE messages ADD COLUMN is_canon INTEGER DEFAULT 0');
+        await db.execute(
+          'ALTER TABLE messages ADD COLUMN is_canon INTEGER DEFAULT 0',
+        );
+      }
+    }
+
+    if (oldVersion < 5) {
+      final tableInfo = await db.rawQuery('PRAGMA table_info(chats)');
+      final hasTitle = tableInfo.any((column) => column['name'] == 'title');
+      if (!hasTitle) {
+        await db.execute('ALTER TABLE chats ADD COLUMN title TEXT');
       }
     }
   }

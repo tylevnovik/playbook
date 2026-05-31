@@ -13,6 +13,8 @@ import '../repositories/story_state_repository.dart';
 class BuildPrompt {
   final WorldBookRepository worldBookRepository;
   final StoryStateRepository storyStateRepository;
+  final Map<String, Map<String, _LockedWorldBookEntry>> _worldBookLocks = {};
+  int _nextWorldBookLockOrder = 0;
 
   BuildPrompt({
     required this.worldBookRepository,
@@ -21,7 +23,7 @@ class BuildPrompt {
 
   Future<Either<Failure, List<Message>>> call({
     required String chatId,
-    required Character activeCharacter,
+    Character? activeCharacter,
     required List<Character> allCharacters,
     required List<String> worldBookIds,
     required List<Message> messages,
@@ -54,65 +56,24 @@ class BuildPrompt {
     );
     tokenBudget -= TokenEstimator.estimate(systemPrompt);
 
-    // 2. World book entries (if linked)
-    if (worldBookIds.isNotEmpty) {
-      final allMatchedEntries = <WorldBookEntry>[];
-      final recentText = messages.reversed
-          .take(12)
-          .map((m) => m.content)
-          .join(' ');
-      for (final wbId in worldBookIds) {
-        final entriesResult = await worldBookRepository.matchEntries(
-          wbId,
-          recentText,
+    // 2. Summary stays near the top because it changes much less often than
+    // recent messages and usually benefits from provider-side prompt caching.
+    if (summary != null && summary.isNotEmpty) {
+      tokenBudget -= TokenEstimator.estimate(summary);
+      if (tokenBudget > 0) {
+        promptMessages.add(
+          Message(
+            id: 'summary',
+            chatId: '',
+            role: MessageRole.system,
+            content: '## Previous Conversation Summary\n$summary',
+            createdAt: DateTime.now(),
+          ),
         );
-        entriesResult.fold(
-          (failure) => null,
-          (entries) => allMatchedEntries.addAll(entries),
-        );
-      }
-
-      if (allMatchedEntries.isNotEmpty) {
-        final uniqueEntries = <String, WorldBookEntry>{};
-        for (final entry in allMatchedEntries) {
-          final existing = uniqueEntries[entry.id];
-          if (existing == null || entry.priority > existing.priority) {
-            uniqueEntries[entry.id] = entry;
-          }
-        }
-        final sortedEntries = uniqueEntries.values.toList()
-          ..sort((a, b) => b.priority.compareTo(a.priority));
-
-        final selectedEntries = <WorldBookEntry>[];
-        var worldContextTokens = 0;
-        for (final entry in sortedEntries) {
-          final entryTokens = TokenEstimator.estimate(entry.content);
-          if (selectedEntries.isNotEmpty &&
-              worldContextTokens + entryTokens > 1200) {
-            continue;
-          }
-          selectedEntries.add(entry);
-          worldContextTokens += entryTokens;
-          if (selectedEntries.length >= 12) break;
-        }
-
-        final worldContext = selectedEntries.map((e) => e.content).join('\n\n');
-        tokenBudget -= TokenEstimator.estimate(worldContext);
-        if (tokenBudget > 0) {
-          promptMessages.add(
-            Message(
-              id: 'world_context',
-              chatId: '',
-              role: MessageRole.system,
-              content: '## World Context\n$worldContext',
-              createdAt: DateTime.now(),
-            ),
-          );
-        }
       }
     }
 
-    // 2.5 Dynamic Story States
+    // 3. Dynamic Story States
     final storyStatesResult = await storyStateRepository.getActiveStoryStates(
       chatId,
     );
@@ -195,23 +156,50 @@ class BuildPrompt {
       }
     }
 
-    // 3. Summary (if exists)
-    if (summary != null && summary.isNotEmpty) {
-      tokenBudget -= TokenEstimator.estimate(summary);
-      if (tokenBudget > 0) {
-        promptMessages.add(
-          Message(
-            id: 'summary',
-            chatId: '',
-            role: MessageRole.system,
-            content: '## Previous Conversation Summary\n$summary',
-            createdAt: DateTime.now(),
-          ),
+    // 4. World book entries stay close to recent messages because they are
+    // driven by changing conversation text. A short lock avoids prefix jitter.
+    if (worldBookIds.isNotEmpty) {
+      final allMatchedEntries = <WorldBookEntry>[];
+      final recentText = messages.reversed
+          .take(12)
+          .map((m) => m.content)
+          .join(' ');
+      for (final wbId in worldBookIds) {
+        final entriesResult = await worldBookRepository.matchEntries(
+          wbId,
+          recentText,
         );
+        entriesResult.fold(
+          (failure) => null,
+          (entries) => allMatchedEntries.addAll(entries),
+        );
+      }
+
+      final selectedEntries = _selectWorldBookEntries(
+        chatId: chatId,
+        worldBookIds: worldBookIds,
+        messageCount: messages.length,
+        matchedEntries: allMatchedEntries,
+      );
+
+      if (selectedEntries.isNotEmpty) {
+        final worldContext = selectedEntries.map((e) => e.content).join('\n\n');
+        tokenBudget -= TokenEstimator.estimate(worldContext);
+        if (tokenBudget > 0) {
+          promptMessages.add(
+            Message(
+              id: 'world_context',
+              chatId: '',
+              role: MessageRole.system,
+              content: '## World Context\n$worldContext',
+              createdAt: DateTime.now(),
+            ),
+          );
+        }
       }
     }
 
-    // 4. Recent messages (fit as many as budget allows)
+    // 5. Recent messages (fit as many as budget allows)
     final recentMessages = messages.reversed
         .take(config.contextWindow ~/ 200)
         .toList()
@@ -250,8 +238,65 @@ class BuildPrompt {
     return Right(promptMessages);
   }
 
+  List<WorldBookEntry> _selectWorldBookEntries({
+    required String chatId,
+    required List<String> worldBookIds,
+    required int messageCount,
+    required List<WorldBookEntry> matchedEntries,
+  }) {
+    final cacheKey = '$chatId:${worldBookIds.join('|')}';
+    final locks = _worldBookLocks.putIfAbsent(
+      cacheKey,
+      () => <String, _LockedWorldBookEntry>{},
+    );
+
+    locks.removeWhere((_, lock) => lock.expiresAtMessageCount < messageCount);
+
+    final uniqueMatches = <String, WorldBookEntry>{};
+    for (final entry in matchedEntries) {
+      final existing = uniqueMatches[entry.id];
+      if (existing == null || entry.priority > existing.priority) {
+        uniqueMatches[entry.id] = entry;
+      }
+    }
+
+    final sortedNewMatches = uniqueMatches.values.toList()
+      ..sort((a, b) {
+        final priorityCompare = b.priority.compareTo(a.priority);
+        if (priorityCompare != 0) return priorityCompare;
+        return a.name.compareTo(b.name);
+      });
+
+    for (final entry in sortedNewMatches) {
+      final existing = locks[entry.id];
+      locks[entry.id] = _LockedWorldBookEntry(
+        entry: entry,
+        order: existing?.order ?? _nextWorldBookLockOrder++,
+        expiresAtMessageCount: messageCount + 4,
+      );
+    }
+
+    final stableEntries = locks.values.toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
+
+    final selectedEntries = <WorldBookEntry>[];
+    var worldContextTokens = 0;
+    for (final lock in stableEntries) {
+      final entryTokens = TokenEstimator.estimate(lock.entry.content);
+      if (selectedEntries.isNotEmpty &&
+          worldContextTokens + entryTokens > 1200) {
+        continue;
+      }
+      selectedEntries.add(lock.entry);
+      worldContextTokens += entryTokens;
+      if (selectedEntries.length >= 12) break;
+    }
+
+    return selectedEntries;
+  }
+
   String _buildSystemPrompt(
-    Character activeCharacter,
+    Character? activeCharacter,
     List<Character> allCharacters,
     String? username,
     String? userDescription,
@@ -261,7 +306,27 @@ class BuildPrompt {
     final userDesc = userDescription ?? '';
     final customPrompt = systemPromptOverride?.trim().isNotEmpty == true
         ? systemPromptOverride!.trim()
-        : activeCharacter.systemPrompt ?? '';
+        : activeCharacter?.systemPrompt ?? '';
+
+    if (activeCharacter == null) {
+      final characterPrompt = allCharacters.isNotEmpty
+          ? '\n## Optional Characters in this Chat\n${allCharacters.map((c) => '- Name: ${c.name}\n  Description: ${c.description}').join('\n')}'
+          : '';
+
+      return '''You are a flexible chat, writing, and roleplay assistant.
+No character is required for this conversation. If the user asks for story or roleplay output, you may narrate as [DM] and may use any optional character context below when it is relevant.$characterPrompt
+
+$customPrompt
+
+## Output Rules
+1. Follow the user's latest intent first. If this is roleplay or story output, speaker-prefixed blocks are allowed.
+2. Use `[DM]: narration` for environment, scene description, or action outcomes when a narrator voice is useful.
+3. Only speak as a named character when the user has clearly asked for that character or provided enough context.
+4. The user is named $userName. The user can also speak as [DM] or as a character using a `[Name]:` prefix in the history.
+5. Do not add meta-commentary unless the user explicitly asks for explanation.
+
+The user's description/role is: $userDesc''';
+    }
 
     final otherChars = allCharacters.where((c) => c.id != activeCharacter.id);
     final otherCharsPrompt = otherChars.isNotEmpty
@@ -290,4 +355,16 @@ $customPrompt
 
 The user's description/role is: $userDesc''';
   }
+}
+
+class _LockedWorldBookEntry {
+  final WorldBookEntry entry;
+  final int order;
+  final int expiresAtMessageCount;
+
+  const _LockedWorldBookEntry({
+    required this.entry,
+    required this.order,
+    required this.expiresAtMessageCount,
+  });
 }

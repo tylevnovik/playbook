@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../domain/entities/character.dart';
 import '../../../domain/entities/message.dart';
 import '../../../domain/usecases/load_character.dart';
 import '../../../domain/usecases/manage_chat.dart';
@@ -16,6 +17,8 @@ import '../../common/widgets/desktop_chat_sidebar.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../../common/widgets/error_dialog.dart';
 import '../../common/widgets/adaptive_image.dart';
+import '../../common/utils/chat_display.dart';
+import '../home/bloc/home_bloc.dart';
 import 'bloc/chat_bloc.dart';
 import 'bloc/chat_event.dart';
 import 'bloc/chat_state.dart';
@@ -39,6 +42,9 @@ class _ChatPageState extends State<ChatPage> {
   int _maxTokens = 1000;
   String? _systemPromptOverride;
   bool _sessionSettingsTouched = false;
+  String? _lastObservedChatId;
+  String? _lastObservedChatTitle;
+  bool _hasObservedLoadedChat = false;
 
   void _scrollToBottom() {
     if (_scrollController.hasClients) {
@@ -54,6 +60,29 @@ class _ChatPageState extends State<ChatPage> {
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _refreshHomeListWhenTitleChanges(
+    BuildContext context,
+    ChatLoaded state,
+  ) {
+    final currentTitle = state.chat.title?.trim();
+    final sameChat = _lastObservedChatId == state.chat.id;
+    final shouldRefresh =
+        (!_hasObservedLoadedChat &&
+            currentTitle != null &&
+            currentTitle.isNotEmpty) ||
+        (_hasObservedLoadedChat &&
+            sameChat &&
+            _lastObservedChatTitle != currentTitle);
+
+    _lastObservedChatId = state.chat.id;
+    _lastObservedChatTitle = currentTitle;
+    _hasObservedLoadedChat = true;
+
+    if (shouldRefresh) {
+      context.read<HomeBloc>().add(LoadCharacters());
+    }
   }
 
   @override
@@ -72,6 +101,7 @@ class _ChatPageState extends State<ChatPage> {
       child: BlocConsumer<ChatBloc, ChatState>(
         listener: (context, state) {
           if (state is ChatLoaded) {
+            _refreshHomeListWhenTitleChanges(context, state);
             WidgetsBinding.instance.addPostFrameCallback(
               (_) => _scrollToBottom(),
             );
@@ -133,24 +163,16 @@ class _ChatPageState extends State<ChatPage> {
 
       return Scaffold(
         appBar: AppBar(
-          title: Row(
-            children: [
-              if (activeChar != null &&
-                  activeChar.avatarPath != null &&
-                  activeChar.avatarPath!.isNotEmpty) ...[
-                CircleAvatar(
-                  backgroundImage: adaptiveImageProvider(activeChar.avatarPath),
-                  radius: 18,
-                ),
-                const SizedBox(width: 8),
-              ],
-              Text(activeChar?.name ?? 'Chats'),
-            ],
-          ),
+          title: _buildAppBarTitle(context, state, activeChar),
           actions: [
             IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: loc.get('renameChat'),
+              onPressed: () => _showRenameChatDialog(context, state),
+            ),
+            IconButton(
               icon: const Icon(Icons.psychology),
-              tooltip: 'AI 世界设定提取',
+              tooltip: loc.get('aiWorldSettingsExtractor'),
               onPressed: () => context.go('/extractor?chatId=${widget.chatId}'),
             ),
             Builder(
@@ -165,8 +187,7 @@ class _ChatPageState extends State<ChatPage> {
         endDrawer: ChatDrawer(
           initialTemperature: _temperature,
           initialMaxTokens: _maxTokens,
-          initialSystemPrompt:
-              _systemPromptOverride ?? activeChar?.systemPrompt,
+          initialSystemPrompt: _systemPromptOverride,
           onSettingsChanged: (temp, maxT, prompt) {
             setState(() {
               _sessionSettingsTouched = true;
@@ -297,26 +318,16 @@ class _ChatPageState extends State<ChatPage> {
           Expanded(
             child: Scaffold(
               appBar: AppBar(
-                title: Row(
-                  children: [
-                    if (activeChar != null &&
-                        activeChar.avatarPath != null &&
-                        activeChar.avatarPath!.isNotEmpty) ...[
-                      CircleAvatar(
-                        backgroundImage: adaptiveImageProvider(
-                          activeChar.avatarPath,
-                        ),
-                        radius: 18,
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    Text(activeChar?.name ?? 'Chats'),
-                  ],
-                ),
+                title: _buildAppBarTitle(context, state, activeChar),
                 actions: [
                   IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: loc.get('renameChat'),
+                    onPressed: () => _showRenameChatDialog(context, state),
+                  ),
+                  IconButton(
                     icon: const Icon(Icons.psychology),
-                    tooltip: 'AI 世界设定提取',
+                    tooltip: loc.get('aiWorldSettingsExtractor'),
                     onPressed: () =>
                         context.go('/extractor?chatId=${widget.chatId}'),
                   ),
@@ -332,8 +343,7 @@ class _ChatPageState extends State<ChatPage> {
               endDrawer: ChatDrawer(
                 initialTemperature: _temperature,
                 initialMaxTokens: _maxTokens,
-                initialSystemPrompt:
-                    _systemPromptOverride ?? activeChar?.systemPrompt,
+                initialSystemPrompt: _systemPromptOverride,
                 onSettingsChanged: (temp, maxT, prompt) {
                   setState(() {
                     _sessionSettingsTouched = true;
@@ -430,6 +440,81 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Widget _buildAppBarTitle(
+    BuildContext context,
+    ChatLoaded state,
+    Character? activeChar,
+  ) {
+    final loc = AppLocalizations.of(context)!;
+    final title = chatDisplayTitle(state.chat, loc);
+
+    return Row(
+      children: [
+        if (activeChar != null &&
+            activeChar.avatarPath != null &&
+            activeChar.avatarPath!.isNotEmpty) ...[
+          CircleAvatar(
+            backgroundImage: adaptiveImageProvider(activeChar.avatarPath),
+            radius: 18,
+          ),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ],
+    );
+  }
+
+  void _showRenameChatDialog(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    final existingTitle = state.chat.title?.trim();
+    final titleController = TextEditingController(
+      text: existingTitle != null && existingTitle.isNotEmpty
+          ? existingTitle
+          : '',
+    );
+
+    void saveTitle(BuildContext dialogContext) {
+      final title = titleController.text.trim();
+      if (title.isEmpty) {
+        return;
+      }
+      context.read<ChatBloc>().add(UpdateChatTitle(title));
+      Navigator.pop(dialogContext);
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(loc.get('renameChat')),
+          content: TextField(
+            controller: titleController,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: loc.get('chatTitleLabel'),
+              hintText: loc.get('chatTitleHint'),
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => saveTitle(dialogContext),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(loc.get('cancel')),
+            ),
+            FilledButton(
+              onPressed: () => saveTitle(dialogContext),
+              child: Text(loc.get('save')),
+            ),
+          ],
+        );
+      },
+    ).whenComplete(titleController.dispose);
+  }
+
   Widget _buildCharacterSwitcher(BuildContext context, ChatLoaded state) {
     final theme = Theme.of(context);
     final activeCharId = state.activeCharacterId;
@@ -491,33 +576,50 @@ class _ChatPageState extends State<ChatPage> {
     showDialog(
       context: context,
       builder: (dialogCtx) {
+        final loc = AppLocalizations.of(dialogCtx)!;
         return AlertDialog(
-          title: const Text('提取到世界书'),
+          title: Text(loc.get('extractToWorldBook')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nameController,
-                  decoration: const InputDecoration(labelText: '条目名称'),
+                  decoration: InputDecoration(labelText: loc.get('entryName')),
                 ),
                 TextField(
                   controller: keywordsController,
-                  decoration: const InputDecoration(labelText: '触发关键字 (逗号分隔)'),
+                  decoration: InputDecoration(
+                    labelText: loc.get('triggerKeywordsComma'),
+                  ),
                 ),
                 TextField(
                   controller: contentController,
                   maxLines: 5,
-                  decoration: const InputDecoration(labelText: '设定内容'),
+                  decoration: InputDecoration(
+                    labelText: loc.get('settingContent'),
+                  ),
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: category,
-                  decoration: const InputDecoration(labelText: '类别'),
-                  items: const [
-                    DropdownMenuItem(value: 'general', child: Text('常规设定')),
-                    DropdownMenuItem(value: 'character', child: Text('角色状态')),
-                    DropdownMenuItem(value: 'location', child: Text('地点环境')),
-                    DropdownMenuItem(value: 'event', child: Text('事件伏笔')),
+                  decoration: InputDecoration(labelText: loc.get('category')),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'general',
+                      child: Text(loc.get('categoryGeneral')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'character',
+                      child: Text(loc.get('storyStateCharacter')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'location',
+                      child: Text(loc.get('storyStateLocation')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'event',
+                      child: Text(loc.get('storyStateEvent')),
+                    ),
                   ],
                   onChanged: (val) {
                     if (val != null) category = val;
@@ -526,7 +628,9 @@ class _ChatPageState extends State<ChatPage> {
                 if (state.worldBooks.isNotEmpty)
                   DropdownButtonFormField<String>(
                     initialValue: selectedWbId,
-                    decoration: const InputDecoration(labelText: '选择世界书'),
+                    decoration: InputDecoration(
+                      labelText: loc.get('selectWorldBookField'),
+                    ),
                     items: state.worldBooks.map((wb) {
                       return DropdownMenuItem(
                         value: wb.id,
@@ -538,11 +642,11 @@ class _ChatPageState extends State<ChatPage> {
                     },
                   )
                 else
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8.0),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8.0),
                     child: Text(
-                      '未绑定世界书，保存后将自动为您创建一本新世界书并绑定。',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                      loc.get('noWorldBookAutoCreate'),
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                   ),
               ],
@@ -551,7 +655,7 @@ class _ChatPageState extends State<ChatPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('取消'),
+              child: Text(loc.get('cancel')),
             ),
             ElevatedButton(
               onPressed: () {
@@ -584,11 +688,11 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 );
 
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('成功提取并保存至世界书')));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.get('extractToWorldBookSuccess'))),
+                );
               },
-              child: const Text('保存'),
+              child: Text(loc.get('save')),
             ),
           ],
         );
@@ -634,6 +738,7 @@ class _ChatPageState extends State<ChatPage> {
           ToggleMessageCanon(messageId: msg.id, isCanon: !msg.isCanon),
         );
       },
+      onDeleteMessage: () => _confirmDeleteMessage(context, msg),
       onEditMessage: (newContent) {
         context.read<ChatBloc>().add(
           EditMessage(messageId: msg.id, newContent: newContent),
@@ -652,6 +757,33 @@ class _ChatPageState extends State<ChatPage> {
       onExtractToWorldBook: (selectedText) {
         _showExtractToWorldBookDialog(context, state, selectedText);
       },
+    );
+  }
+
+  void _confirmDeleteMessage(BuildContext context, Message message) {
+    final loc = AppLocalizations.of(context)!;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.get('deleteMessage')),
+        content: Text(loc.get('confirmDeleteMessage')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(loc.get('cancel')),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              context.read<ChatBloc>().add(DeleteMessage(message.id));
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: Text(loc.get('delete')),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -345,7 +345,7 @@ class _WorldBookPageState extends State<WorldBookPage> {
           actions: [
             IconButton(
               icon: const Icon(Icons.psychology_outlined),
-              tooltip: 'AI 设定提取',
+              tooltip: loc.get('aiSettingsExtractor'),
               onPressed: () => context.go('/extractor'),
             ),
             IconButton(
@@ -518,7 +518,7 @@ class _WorldBookPageState extends State<WorldBookPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.psychology_outlined),
-            tooltip: 'AI 设定提取',
+            tooltip: loc.get('aiSettingsExtractor'),
             onPressed: () => context.go('/extractor'),
           ),
           IconButton(
@@ -581,7 +581,7 @@ class _WorldBookPageState extends State<WorldBookPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.psychology_outlined),
-            tooltip: 'AI 设定提取',
+            tooltip: loc.get('aiSettingsExtractor'),
             onPressed: () => context.go('/extractor'),
           ),
           IconButton(

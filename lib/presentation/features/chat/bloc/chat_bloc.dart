@@ -41,6 +41,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<SwitchChatBranch>(_onSwitchBranch);
     on<SwitchToSiblingBranch>(_onSwitchToSiblingBranch);
     on<UpdateChatCharacters>(_onUpdateChatCharacters);
+    on<UpdateChatTitle>(_onUpdateChatTitle);
     on<UpdateChatWorldBooks>(_onUpdateChatWorldBooks);
     on<SetActiveCharacter>(_onSetActiveCharacter);
     on<AddStoryState>(_onAddStoryState);
@@ -48,6 +49,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<DeleteStoryStateEvent>(_onDeleteStoryState);
     on<ToggleMessageCanon>(_onToggleMessageCanon);
     on<EditMessage>(_onEditMessage);
+    on<DeleteMessage>(_onDeleteMessage);
     on<RewriteMessage>(_onRewriteMessage);
     on<ImportExtractedEntities>(_onImportExtractedEntities);
   }
@@ -84,28 +86,11 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     await messagesResult.fold(
       (failure) async => emit(ChatError(failure.message)),
       (messages) async {
-        if (messages.isEmpty && characters.isNotEmpty) {
-          final firstChar = characters.first;
-          final isGreetingDialogue =
-              firstChar.greeting.trim().startsWith('"') ||
-              firstChar.greeting.trim().startsWith('“') ||
-              firstChar.greeting.trim().startsWith('「') ||
-              firstChar.greeting.trim().startsWith('‘') ||
-              firstChar.greeting.trim().startsWith("'");
-          final greetingSenderId = isGreetingDialogue ? firstChar.id : 'dm';
-
-          final greetingMsg = Message(
-            id: 'greeting_${DateTime.now().millisecondsSinceEpoch}',
-            chatId: chat.id,
-            parentId: null,
-            role: MessageRole.assistant,
-            content: firstChar.greeting,
-            createdAt: DateTime.now(),
-            senderId: greetingSenderId,
-          );
-          await manageChat.repository.saveMessage(greetingMsg);
-          messages.add(greetingMsg);
-        }
+        final titledChat = await _ensureAutoChatTitle(
+          chat: chat,
+          characters: characters,
+          messages: messages,
+        );
 
         final allCharsResult = await loadCharacter.characterRepository
             .getAllCharacters();
@@ -121,13 +106,13 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         );
 
         final List<WorldBook> worldBooks = [];
-        for (final wbId in chat.worldBookIds) {
+        for (final wbId in titledChat.worldBookIds) {
           final wbResult = await worldBookRepository.getWorldBook(wbId);
           wbResult.fold((_) => null, (wb) => worldBooks.add(wb));
         }
 
         final storyStatesResult = await storyStateRepository.getStoryStates(
-          chat.id,
+          titledChat.id,
         );
         final storyStates = storyStatesResult.fold(
           (_) => <StoryState>[],
@@ -142,7 +127,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           (val) => val ?? 'User',
         );
 
-        final allMessagesResult = await manageChat.getMessages(chat.id);
+        final allMessagesResult = await manageChat.getMessages(titledChat.id);
         allMessagesResult.fold((failure) => emit(ChatError(failure.message)), (
           allMsgs,
         ) {
@@ -162,7 +147,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
               allAvailableCharacters: allAvailableCharacters,
               worldBooks: worldBooks,
               allAvailableWorldBooks: allAvailableWorldBooks,
-              chat: chat,
+              chat: titledChat,
               messages: List.from(messages),
               branches: branches,
               currentLeafMessageId: messages.isNotEmpty
@@ -200,30 +185,21 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         return;
       }
 
-      if (currentState.chat.characterIds.isEmpty) {
-        emit(
-          currentState.copyWith(
-            isSending: false,
-            generationError: '这个会话没有参与角色，请先在会话设置中添加角色。',
-          ),
-        );
-        return;
-      }
-
       final effectiveConfig = config.copyWith(
         temperature: event.temperature,
         maxTokens: event.maxTokens,
       );
 
-      final activeId =
-          (activeCharId != null &&
-              currentState.chat.characterIds.contains(activeCharId))
-          ? activeCharId
-          : currentState.chat.characterIds.first;
-      final activeChar = currentState.characters.firstWhereOrNull(
-        (c) => c.id == activeId,
-      );
-      if (activeChar == null) {
+      final String? activeId = currentState.chat.characterIds.isEmpty
+          ? null
+          : (activeCharId != null &&
+                    currentState.chat.characterIds.contains(activeCharId)
+                ? activeCharId
+                : currentState.chat.characterIds.first);
+      final activeChar = activeId == null
+          ? null
+          : currentState.characters.firstWhereOrNull((c) => c.id == activeId);
+      if (activeId != null && activeChar == null) {
         emit(
           currentState.copyWith(isSending: false, generationError: '无法获取当前角色。'),
         );
@@ -261,8 +237,15 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
       final List<Message> messagesWithUser = List.from(currentState.messages)
         ..add(userMessage);
+      var activeChat = await _ensureAutoChatTitle(
+        chat: currentState.chat,
+        characters: currentState.characters,
+        messages: messagesWithUser,
+        touchUpdatedAt: true,
+      );
       emit(
         currentState.copyWith(
+          chat: activeChat,
           messages: messagesWithUser,
           currentLeafMessageId: userMsgId,
           isSending: true,
@@ -270,7 +253,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         ),
       );
 
-      String? currentSummary = currentState.chat.summary;
+      String? currentSummary = activeChat.summary;
       if (messagesWithUser.length >= AppConstants.defaultSummaryThreshold &&
           (currentSummary == null || currentSummary.trim().isEmpty)) {
         final summarizeResult = await llmRepository.summarize(
@@ -279,16 +262,20 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         );
         await summarizeResult.fold((_) async => null, (newSummary) async {
           currentSummary = newSummary;
-          final updatedChat = currentState.chat.copyWith(summary: newSummary);
+          final updatedChat = activeChat.copyWith(
+            summary: newSummary,
+            updatedAt: DateTime.now(),
+          );
           await manageChat.repository.updateChat(updatedChat);
+          activeChat = updatedChat;
         });
       }
 
       final promptMessagesResult = await buildPrompt.call(
-        chatId: currentState.chat.id,
+        chatId: activeChat.id,
         activeCharacter: activeChar,
         allCharacters: currentState.characters,
-        worldBookIds: currentState.chat.worldBookIds,
+        worldBookIds: activeChat.worldBookIds,
         messages: messagesWithUser,
         config: effectiveConfig,
         username: username,
@@ -301,6 +288,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       await promptMessagesResult.fold(
         (failure) async => emit(
           currentState.copyWith(
+            chat: activeChat,
             messages: messagesWithUser,
             currentLeafMessageId: userMsgId,
             isSending: false,
@@ -310,21 +298,23 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         (promptMessages) async {
           final assistantMsgId = (DateTime.now().millisecondsSinceEpoch + 1)
               .toString();
-          Message assistantMessage = Message(
+          final assistantStartedAt = DateTime.now();
+          final initialAssistantMessage = Message(
             id: assistantMsgId,
-            chatId: currentState.chat.id,
+            chatId: activeChat.id,
             parentId: userMsgId,
             role: MessageRole.assistant,
             content: '',
-            createdAt: DateTime.now(),
-            senderId: activeChar.id,
+            createdAt: assistantStartedAt,
+            senderId: activeChar?.id ?? 'dm',
           );
 
           final List<Message> messagesWithAssistant = List.from(
             messagesWithUser,
-          )..add(assistantMessage);
+          )..add(initialAssistantMessage);
           emit(
             currentState.copyWith(
+              chat: activeChat,
               messages: messagesWithAssistant,
               currentLeafMessageId: assistantMsgId,
               isSending: true,
@@ -341,6 +331,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           final contentBuffer = StringBuffer();
           bool hasError = false;
           String? errorMessage;
+          List<Message> latestAssistantMessages = const [];
 
           await for (final chunkResult in stream) {
             await chunkResult.fold(
@@ -350,18 +341,32 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
               },
               (chunkText) async {
                 contentBuffer.write(chunkText);
-                assistantMessage = assistantMessage.copyWith(
-                  content: contentBuffer.toString(),
+                latestAssistantMessages = _buildAssistantMessagesFromText(
+                  text: contentBuffer.toString(),
+                  assistantRootId: assistantMsgId,
+                  chatId: activeChat.id,
+                  parentId: userMsgId,
+                  startedAt: assistantStartedAt,
+                  activeCharacter: activeChar,
+                  characters: currentState.characters,
+                  allAvailableCharacters: currentState.allAvailableCharacters,
                 );
 
-                final updatedList = messagesWithAssistant.map((m) {
-                  return m.id == assistantMsgId ? assistantMessage : m;
-                }).toList();
+                final updatedList = [
+                  ...messagesWithUser,
+                  if (latestAssistantMessages.isNotEmpty)
+                    ...latestAssistantMessages
+                  else
+                    initialAssistantMessage,
+                ];
 
                 emit(
                   currentState.copyWith(
+                    chat: activeChat,
                     messages: updatedList,
-                    currentLeafMessageId: assistantMsgId,
+                    currentLeafMessageId:
+                        latestAssistantMessages.lastOrNull?.id ??
+                        assistantMsgId,
                     isSending: true,
                     clearGenerationError: true,
                   ),
@@ -374,96 +379,48 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           if (hasError) {
             emit(
               currentState.copyWith(
-                messages: assistantMessage.content.isEmpty
+                chat: activeChat,
+                messages: latestAssistantMessages.isEmpty
                     ? messagesWithUser
-                    : messagesWithAssistant.map((m) {
-                        return m.id == assistantMsgId ? assistantMessage : m;
-                      }).toList(),
-                currentLeafMessageId: assistantMessage.content.isEmpty
+                    : [...messagesWithUser, ...latestAssistantMessages],
+                currentLeafMessageId: latestAssistantMessages.isEmpty
                     ? userMsgId
-                    : assistantMsgId,
+                    : latestAssistantMessages.last.id,
                 isSending: false,
                 generationError: errorMessage ?? '生成失败。',
               ),
             );
           } else {
-            final rawText = contentBuffer.toString();
-            final blocks = LlmParser.parseBlocks(rawText);
+            final finalAssistantMessages = _buildAssistantMessagesFromText(
+              text: contentBuffer.toString(),
+              assistantRootId: assistantMsgId,
+              chatId: activeChat.id,
+              parentId: userMsgId,
+              startedAt: assistantStartedAt,
+              activeCharacter: activeChar,
+              characters: currentState.characters,
+              allAvailableCharacters: currentState.allAvailableCharacters,
+            );
 
-            if (blocks.isEmpty) {
-              await manageChat.repository.saveMessage(assistantMessage);
-              await _loadMessagesAndBranches(
-                currentState.characters,
-                currentState.chat,
-                activeId,
-                assistantMsgId,
-                emit,
-              );
-            } else if (blocks.length == 1 &&
-                (blocks.first.speakerName == 'default' ||
-                    blocks.first.speakerName.toLowerCase() ==
-                        activeChar.name.toLowerCase())) {
-              final parsedMsg = assistantMessage.copyWith(
-                content: blocks.first.content,
-              );
-              await manageChat.repository.saveMessage(parsedMsg);
-              await _loadMessagesAndBranches(
-                currentState.characters,
-                currentState.chat,
-                activeId,
-                assistantMsgId,
-                emit,
+            if (finalAssistantMessages.isEmpty) {
+              emit(
+                currentState.copyWith(
+                  chat: activeChat,
+                  messages: messagesWithUser,
+                  currentLeafMessageId: userMsgId,
+                  isSending: false,
+                  generationError: '生成结果为空。',
+                ),
               );
             } else {
-              String parentId = userMsgId;
-              String? lastSavedId;
-
-              for (int i = 0; i < blocks.length; i++) {
-                final block = blocks[i];
-
-                String? blockSenderId;
-                final speakerNameLower = block.speakerName.toLowerCase();
-                if (speakerNameLower == 'dm' ||
-                    speakerNameLower == 'narrator' ||
-                    block.speakerName == '旁白') {
-                  blockSenderId = 'dm';
-                } else {
-                  final matchedChar =
-                      currentState.characters.firstWhereOrNull(
-                        (c) =>
-                            c.name.toLowerCase() ==
-                            block.speakerName.toLowerCase(),
-                      ) ??
-                      currentState.allAvailableCharacters.firstWhereOrNull(
-                        (c) =>
-                            c.name.toLowerCase() ==
-                            block.speakerName.toLowerCase(),
-                      );
-                  blockSenderId = matchedChar?.id ?? activeChar.id;
-                }
-
-                final blockMsgId =
-                    (DateTime.now().millisecondsSinceEpoch + i * 2).toString();
-                final blockMsg = Message(
-                  id: blockMsgId,
-                  chatId: currentState.chat.id,
-                  parentId: parentId,
-                  role: MessageRole.assistant,
-                  content: block.content,
-                  createdAt: DateTime.now(),
-                  senderId: blockSenderId,
-                );
-
-                await manageChat.repository.saveMessage(blockMsg);
-                parentId = blockMsgId;
-                lastSavedId = blockMsgId;
+              for (final message in finalAssistantMessages) {
+                await manageChat.repository.saveMessage(message);
               }
-
               await _loadMessagesAndBranches(
                 currentState.characters,
-                currentState.chat,
+                activeChat,
                 activeId,
-                lastSavedId,
+                finalAssistantMessages.last.id,
                 emit,
               );
             }
@@ -471,6 +428,178 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         },
       );
     }
+  }
+
+  Future<Chat> _ensureAutoChatTitle({
+    required Chat chat,
+    required List<Character> characters,
+    required List<Message> messages,
+    bool touchUpdatedAt = false,
+  }) async {
+    final existingTitle = chat.title?.trim();
+    if (existingTitle != null && existingTitle.isNotEmpty) {
+      return chat;
+    }
+
+    final firstUserMessage = messages.firstWhereOrNull(
+      (message) =>
+          message.role == MessageRole.user && message.content.trim().isNotEmpty,
+    );
+    if (firstUserMessage == null) {
+      return chat;
+    }
+
+    final generatedTitle = _buildAutoChatTitle(
+      characters: characters,
+      userMessage: firstUserMessage.content,
+    );
+    if (generatedTitle == null) {
+      return chat;
+    }
+
+    final updatedChat = chat.copyWith(
+      title: generatedTitle,
+      updatedAt: touchUpdatedAt ? DateTime.now() : chat.updatedAt,
+    );
+    final result = await manageChat.repository.updateChat(updatedChat);
+    return result.fold((_) => chat, (_) => updatedChat);
+  }
+
+  String? _buildAutoChatTitle({
+    required List<Character> characters,
+    required String userMessage,
+  }) {
+    final content = _compactTitleText(userMessage);
+    if (content.isEmpty) {
+      return null;
+    }
+
+    final participantNames = characters
+        .map((character) => character.name.trim())
+        .where((name) => name.isNotEmpty)
+        .toList();
+    final topic = _shortenTitle(content, 32);
+    if (participantNames.isEmpty) {
+      return topic;
+    }
+
+    final participantLabel = participantNames.length <= 2
+        ? participantNames.join(', ')
+        : '${participantNames.take(2).join(', ')} +${participantNames.length - 2}';
+    return _shortenTitle('$participantLabel - $topic', 64);
+  }
+
+  String _compactTitleText(String text) {
+    return text
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(RegExp(r'^[#>*\-\s]+'), '')
+        .trim();
+  }
+
+  String _shortenTitle(String text, int maxLength) {
+    if (text.length <= maxLength) {
+      return text;
+    }
+    return '${text.substring(0, maxLength - 3).trimRight()}...';
+  }
+
+  List<Message> _buildAssistantMessagesFromText({
+    required String text,
+    required String assistantRootId,
+    required String chatId,
+    required String parentId,
+    required DateTime startedAt,
+    required Character? activeCharacter,
+    required List<Character> characters,
+    required List<Character> allAvailableCharacters,
+  }) {
+    if (text.trim().isEmpty) return const [];
+
+    final blocks = LlmParser.parseBlocks(text);
+    if (blocks.isEmpty) {
+      return [
+        Message(
+          id: assistantRootId,
+          chatId: chatId,
+          parentId: parentId,
+          role: MessageRole.assistant,
+          content: text,
+          createdAt: startedAt,
+          senderId: activeCharacter?.id ?? 'dm',
+        ),
+      ];
+    }
+
+    if (blocks.length == 1) {
+      final block = blocks.first;
+      return [
+        Message(
+          id: assistantRootId,
+          chatId: chatId,
+          parentId: parentId,
+          role: MessageRole.assistant,
+          content: block.content,
+          createdAt: startedAt,
+          senderId: _senderIdForBlock(
+            block,
+            activeCharacter,
+            characters,
+            allAvailableCharacters,
+          ),
+        ),
+      ];
+    }
+
+    final messages = <Message>[];
+    var currentParentId = parentId;
+    for (var i = 0; i < blocks.length; i++) {
+      final block = blocks[i];
+      if (block.content.trim().isEmpty) continue;
+      final messageId = '${assistantRootId}_$i';
+      final message = Message(
+        id: messageId,
+        chatId: chatId,
+        parentId: currentParentId,
+        role: MessageRole.assistant,
+        content: block.content,
+        createdAt: startedAt.add(Duration(milliseconds: i)),
+        senderId: _senderIdForBlock(
+          block,
+          activeCharacter,
+          characters,
+          allAvailableCharacters,
+        ),
+      );
+      messages.add(message);
+      currentParentId = messageId;
+    }
+    return messages;
+  }
+
+  String? _senderIdForBlock(
+    ParsedBlock block,
+    Character? activeCharacter,
+    List<Character> characters,
+    List<Character> allAvailableCharacters,
+  ) {
+    final speakerNameLower = block.speakerName.toLowerCase();
+    if (speakerNameLower == 'dm' ||
+        speakerNameLower == 'narrator' ||
+        block.speakerName == '旁白') {
+      return 'dm';
+    }
+    if (speakerNameLower == 'default') {
+      return activeCharacter?.id ?? 'dm';
+    }
+
+    final matchedChar =
+        characters.firstWhereOrNull(
+          (c) => c.name.toLowerCase() == speakerNameLower,
+        ) ??
+        allAvailableCharacters.firstWhereOrNull(
+          (c) => c.name.toLowerCase() == speakerNameLower,
+        );
+    return matchedChar?.id ?? activeCharacter?.id ?? 'dm';
   }
 
   Future<void> _onSwitchBranch(
@@ -522,6 +651,30 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           }
         }
       }
+    }
+  }
+
+  Future<void> _onUpdateChatTitle(
+    UpdateChatTitle event,
+    Emitter<ChatState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is ChatLoaded) {
+      final title = _shortenTitle(_compactTitleText(event.title), 64);
+      if (title.isEmpty) {
+        return;
+      }
+
+      final updatedChat = currentState.chat.copyWith(
+        title: title,
+        updatedAt: DateTime.now(),
+      );
+      final updateResult = await manageChat.repository.updateChat(updatedChat);
+      await updateResult.fold(
+        (failure) async =>
+            emit(currentState.copyWith(generationError: failure.message)),
+        (_) async => emit(currentState.copyWith(chat: updatedChat)),
+      );
     }
   }
 
@@ -731,6 +884,33 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
                 emit,
               );
             },
+          );
+        },
+      );
+    }
+  }
+
+  Future<void> _onDeleteMessage(
+    DeleteMessage event,
+    Emitter<ChatState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is ChatLoaded) {
+      final message = currentState.messages.firstWhereOrNull(
+        (msg) => msg.id == event.messageId,
+      );
+      final nextLeafId = message?.parentId;
+      final result = await manageChat.deleteMessage(event.messageId);
+      await result.fold(
+        (failure) async =>
+            emit(currentState.copyWith(generationError: failure.message)),
+        (_) async {
+          await _loadMessagesAndBranches(
+            currentState.characters,
+            currentState.chat,
+            currentState.activeCharacterId,
+            nextLeafId,
+            emit,
           );
         },
       );

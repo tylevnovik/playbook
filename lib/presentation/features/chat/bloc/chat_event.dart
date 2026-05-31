@@ -64,6 +64,13 @@ class UpdateChatCharacters extends ChatEvent {
   List<Object?> get props => [characterIds];
 }
 
+class UpdateChatTitle extends ChatEvent {
+  final String title;
+  UpdateChatTitle(this.title);
+  @override
+  List<Object?> get props => [title];
+}
+
 class UpdateChatWorldBooks extends ChatEvent {
   final List<String> worldBookIds;
   UpdateChatWorldBooks(this.worldBookIds);
@@ -115,6 +122,13 @@ class EditMessage extends ChatEvent {
   EditMessage({required this.messageId, required this.newContent});
   @override
   List<Object?> get props => [messageId, newContent];
+}
+
+class DeleteMessage extends ChatEvent {
+  final String messageId;
+  DeleteMessage(this.messageId);
+  @override
+  List<Object?> get props => [messageId];
 }
 
 class RewriteMessage extends ChatEvent {

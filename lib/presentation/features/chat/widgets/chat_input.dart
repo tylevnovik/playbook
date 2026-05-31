@@ -112,6 +112,7 @@ class _ChatInputState extends State<ChatInput> {
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.5),
       builder: (context) {
+        final loc = AppLocalizations.of(context)!;
         return StatefulBuilder(
           builder: (context, setModalState) {
             final List<Character> filteredCharacters = widget
@@ -162,7 +163,7 @@ class _ChatInputState extends State<ChatInput> {
                         child: Row(
                           children: [
                             Text(
-                              '选择发言身份 (套皮)',
+                              loc.get('chooseSpeakerIdentity'),
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -178,7 +179,7 @@ class _ChatInputState extends State<ChatInput> {
                         ),
                         child: TextField(
                           decoration: InputDecoration(
-                            hintText: '搜索角色库...',
+                            hintText: loc.get('searchCharacterLibrary'),
                             prefixIcon: const Icon(Icons.search),
                             filled: true,
                             fillColor: theme.colorScheme.surfaceContainerHighest
@@ -207,8 +208,10 @@ class _ChatInputState extends State<ChatInput> {
                           children: [
                             // 1. User Option
                             _buildIdentityTile(
-                              title: '${widget.username} (默认用户)',
-                              subtitle: '使用设置中的用户名以普通玩家身份发言',
+                              title: loc
+                                  .get('defaultUserSpeaker')
+                                  .replaceAll('{name}', widget.username),
+                              subtitle: loc.get('defaultUserSpeakerSubtitle'),
                               isSelected: _selectedSenderId == null,
                               icon: Icons.person_outline,
                               color: theme.colorScheme.primary,
@@ -222,8 +225,8 @@ class _ChatInputState extends State<ChatInput> {
                             ),
                             // 2. DM Option
                             _buildIdentityTile(
-                              title: '旁白 (DM)',
-                              subtitle: '扮演主持人/旁白进行场景描写、推动环境与剧情变化',
+                              title: loc.get('dmSpeaker'),
+                              subtitle: loc.get('dmSpeakerSubtitle'),
                               isSelected: _selectedSenderId == 'dm',
                               icon: Icons.auto_stories_outlined,
                               color: Colors.amber[800]!,
@@ -243,7 +246,7 @@ class _ChatInputState extends State<ChatInput> {
                                   vertical: 8,
                                 ),
                                 child: Text(
-                                  '角色库中的皮',
+                                  loc.get('characterLibrarySkins'),
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant
                                         .withValues(alpha: 0.6),
@@ -269,12 +272,12 @@ class _ChatInputState extends State<ChatInput> {
                             ],
                             if (filteredCharacters.isEmpty &&
                                 _searchQuery.isNotEmpty)
-                              const Padding(
-                                padding: EdgeInsets.all(32.0),
+                              Padding(
+                                padding: const EdgeInsets.all(32.0),
                                 child: Center(
                                   child: Text(
-                                    '没有找到符合条件的皮',
-                                    style: TextStyle(color: Colors.grey),
+                                    loc.get('noSpeakerMatches'),
+                                    style: const TextStyle(color: Colors.grey),
                                   ),
                                 ),
                               ),
@@ -453,7 +456,7 @@ class _ChatInputState extends State<ChatInput> {
                 child: Padding(
                   padding: const EdgeInsets.all(4.0),
                   child: Tooltip(
-                    message: '切换发言身份',
+                    message: loc.get('switchSpeakerIdentity'),
                     child: _buildCurrentIdentityAvatar(theme),
                   ),
                 ),
@@ -472,9 +475,9 @@ class _ChatInputState extends State<ChatInput> {
                   minLines: 1,
                   decoration: InputDecoration(
                     hintText: _selectedSenderId == 'dm'
-                        ? '以旁白视角描写场景/环境变化...'
+                        ? loc.get('dmInputHint')
                         : (_selectedSenderId != null
-                              ? '扮演角色发言...'
+                              ? loc.get('characterInputHint')
                               : loc.get('typeMessage')),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(

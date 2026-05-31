@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:collection/collection.dart';
+import '../../../../core/localization/app_localizations.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../common/widgets/adaptive_image.dart';
@@ -16,6 +17,7 @@ class ChatBubble extends StatefulWidget {
   final VoidCallback? onPreviousBranch;
   final VoidCallback? onNextBranch;
   final VoidCallback? onToggleCanon;
+  final VoidCallback? onDeleteMessage;
   final Function(String newContent)? onEditMessage;
   final Function(String selectedText, String instruction, String? senderId)?
   onRewrite;
@@ -33,6 +35,7 @@ class ChatBubble extends StatefulWidget {
     this.onPreviousBranch,
     this.onNextBranch,
     this.onToggleCanon,
+    this.onDeleteMessage,
     this.onEditMessage,
     this.onRewrite,
     this.onExtractToWorldBook,
@@ -78,8 +81,9 @@ class _ChatBubbleState extends State<ChatBubble> {
     showDialog(
       context: context,
       builder: (context) {
+        final loc = AppLocalizations.of(context)!;
         return AlertDialog(
-          title: const Text('以特定角色视角重写'),
+          title: Text(loc.get('rewriteAsCharacterTitle')),
           content: SizedBox(
             width: double.maxFinite,
             child: ListView(
@@ -112,7 +116,7 @@ class _ChatBubbleState extends State<ChatBubble> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(loc.get('cancel')),
             ),
           ],
         );
@@ -249,6 +253,18 @@ class _ChatBubbleState extends State<ChatBubble> {
                         _isEditing = true;
                       });
                     },
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    constraints: const BoxConstraints(),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 12,
+                      color: theme.colorScheme.error.withValues(alpha: 0.5),
+                    ),
+                    tooltip: AppLocalizations.of(context)!.get('deleteMessage'),
+                    onPressed: widget.onDeleteMessage,
                   ),
                 ],
               ),
@@ -426,7 +442,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                                   alpha: 0.4,
                                 ),
                         ),
-                        tooltip: widget.message.isCanon ? '锁定为主线' : '锁定为主线',
+                        tooltip: AppLocalizations.of(
+                          context,
+                        )!.get('pinMainline'),
                         onPressed: widget.onToggleCanon,
                       ),
                       const SizedBox(width: 8),
@@ -440,12 +458,28 @@ class _ChatBubbleState extends State<ChatBubble> {
                             alpha: 0.4,
                           ),
                         ),
-                        tooltip: '编辑消息',
+                        tooltip: AppLocalizations.of(
+                          context,
+                        )!.get('editMessage'),
                         onPressed: () {
                           setState(() {
                             _isEditing = true;
                           });
                         },
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        constraints: const BoxConstraints(),
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 14,
+                          color: theme.colorScheme.error.withValues(alpha: 0.5),
+                        ),
+                        tooltip: AppLocalizations.of(
+                          context,
+                        )!.get('deleteMessage'),
+                        onPressed: widget.onDeleteMessage,
                       ),
                     ],
                   ),
@@ -492,9 +526,9 @@ class _ChatBubbleState extends State<ChatBubble> {
           TextField(
             controller: _controller,
             maxLines: null,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               border: InputBorder.none,
-              hintText: '编辑消息...',
+              hintText: AppLocalizations.of(context)!.get('editMessageHint'),
             ),
             style: theme.textTheme.bodyMedium,
           ),
@@ -509,7 +543,7 @@ class _ChatBubbleState extends State<ChatBubble> {
                     _controller.text = widget.message.content;
                   });
                 },
-                child: const Text('取消'),
+                child: Text(AppLocalizations.of(context)!.get('cancel')),
               ),
               const SizedBox(width: 8),
               ElevatedButton(
@@ -521,7 +555,7 @@ class _ChatBubbleState extends State<ChatBubble> {
                     _isEditing = false;
                   });
                 },
-                child: const Text('保存'),
+                child: Text(AppLocalizations.of(context)!.get('save')),
               ),
             ],
           ),
@@ -582,6 +616,7 @@ class _ChatBubbleState extends State<ChatBubble> {
     BuildContext context,
     SelectableRegionState regionState,
   ) {
+    final loc = AppLocalizations.of(context)!;
     final buttonItems = regionState.contextMenuButtonItems;
     if (_selectedText.isEmpty) {
       return AdaptiveTextSelectionToolbar.buttonItems(
@@ -595,21 +630,21 @@ class _ChatBubbleState extends State<ChatBubble> {
         ...buttonItems,
         if (widget.availableCharacters.isNotEmpty)
           ContextMenuButtonItem(
-            label: '以视角重写',
+            label: loc.get('rewritePerspective'),
             onPressed: () {
               ContextMenuController.removeAny();
               _showRewriteDialog(context, _selectedText);
             },
           ),
         ContextMenuButtonItem(
-          label: '局部续写',
+          label: loc.get('continueSelectedText'),
           onPressed: () {
             ContextMenuController.removeAny();
             widget.onRewrite?.call(_selectedText, '续写', null);
           },
         ),
         ContextMenuButtonItem(
-          label: '转入世界书',
+          label: loc.get('sendToWorldBook'),
           onPressed: () {
             ContextMenuController.removeAny();
             widget.onExtractToWorldBook?.call(_selectedText);

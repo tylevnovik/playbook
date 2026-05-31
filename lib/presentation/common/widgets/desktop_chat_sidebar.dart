@@ -8,6 +8,7 @@ import '../../../domain/entities/character.dart';
 import '../../../domain/repositories/chat_repository.dart';
 import '../../features/home/bloc/home_bloc.dart';
 import 'adaptive_image.dart';
+import '../utils/chat_display.dart';
 
 class DesktopChatSidebar extends StatefulWidget {
   final String? selectedChatId;
@@ -94,26 +95,28 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
                   // 本地过滤会话
                   final chats = allChats.where((chat) {
                     if (_searchQuery.trim().isEmpty) return true;
+                    final query = _searchQuery.toLowerCase();
                     final chatCharacters = state.characters
                         .where((c) => chat.characterIds.contains(c.id))
                         .toList();
+                    final titleMatch =
+                        chat.title != null &&
+                        chat.title!.toLowerCase().contains(query);
                     final nameMatch = chatCharacters.any(
-                      (c) => c.name.toLowerCase().contains(
-                        _searchQuery.toLowerCase(),
-                      ),
+                      (c) => c.name.toLowerCase().contains(query),
                     );
                     final summaryMatch =
                         chat.summary != null &&
-                        chat.summary!.toLowerCase().contains(
-                          _searchQuery.toLowerCase(),
-                        );
-                    return nameMatch || summaryMatch;
+                        chat.summary!.toLowerCase().contains(query);
+                    return titleMatch || nameMatch || summaryMatch;
                   }).toList();
 
                   if (chats.isEmpty) {
                     return Center(
                       child: Text(
-                        _searchQuery.isEmpty ? '暂无会话' : '未匹配到会话',
+                        _searchQuery.isEmpty
+                            ? loc.get('noChats')
+                            : loc.get('noChatMatches'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -131,19 +134,8 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
                           .where((c) => chat.characterIds.contains(c.id))
                           .toList();
 
-                      String displayName = '未命名会话';
-                      String? displayAvatar;
-                      if (chatCharacters.isNotEmpty) {
-                        if (chatCharacters.length == 1) {
-                          displayName = chatCharacters.first.name;
-                          displayAvatar = chatCharacters.first.avatarPath;
-                        } else {
-                          displayName = chatCharacters
-                              .map((c) => c.name)
-                              .join(', ');
-                          displayAvatar = chatCharacters.first.avatarPath;
-                        }
-                      }
+                      final displayName = chatDisplayTitle(chat, loc);
+                      final displayAvatar = chatDisplayAvatar(chatCharacters);
 
                       return Padding(
                         padding: const EdgeInsets.symmetric(
@@ -213,13 +205,10 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
                                       const SizedBox(height: 4),
                                       Text(
                                         chat.summary ??
-                                            (chatCharacters.length > 1
-                                                ? '群聊 (${chatCharacters.length}个角色)'
-                                                : (chatCharacters.isNotEmpty
-                                                      ? chatCharacters
-                                                            .first
-                                                            .description
-                                                      : '无参与角色')),
+                                            chatParticipantSubtitle(
+                                              chatCharacters,
+                                              loc,
+                                            ),
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                               color: theme
@@ -276,30 +265,6 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
     final loc = AppLocalizations.of(context)!;
     final characters = homeState.characters;
 
-    if (characters.isEmpty) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(loc.get('createChat')),
-          content: Text(loc.get('noCharactersToChat')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(loc.get('cancel')),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                context.go('/characters');
-              },
-              child: Text(loc.get('characters')),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
     showDialog(
       context: context,
       builder: (dialogCtx) {
@@ -313,7 +278,11 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
             result.fold(
               (failure) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('创建会话失败: ${failure.message}')),
+                  SnackBar(
+                    content: Text(
+                      '${loc.get('createChatFailed')}: ${failure.message}',
+                    ),
+                  ),
                 );
               },
               (chat) {
@@ -346,7 +315,11 @@ class _DesktopChatSidebarState extends State<DesktopChatSidebar> {
               result.fold(
                 (failure) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('删除会话失败: ${failure.message}')),
+                    SnackBar(
+                      content: Text(
+                        '${loc.get('deleteChatFailed')}: ${failure.message}',
+                      ),
+                    ),
                   );
                 },
                 (_) {
@@ -392,59 +365,77 @@ class _CharacterSelectDialogState extends State<CharacterSelectDialog> {
       content: SizedBox(
         width: 400,
         height: 300,
-        child: ListView.builder(
-          itemCount: widget.characters.length,
-          itemBuilder: (context, index) {
-            final char = widget.characters[index];
-            final isChecked = _selectedIds.contains(char.id);
+        child: widget.characters.isEmpty
+            ? Center(
+                child: Text(
+                  loc.get('emptyChatDescription'),
+                  textAlign: TextAlign.center,
+                ),
+              )
+            : ListView.builder(
+                itemCount: widget.characters.length,
+                itemBuilder: (context, index) {
+                  final char = widget.characters[index];
+                  final isChecked = _selectedIds.contains(char.id);
 
-            return CheckboxListTile(
-              title: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundImage: adaptiveImageProvider(char.avatarPath),
-                    child: char.avatarPath == null || char.avatarPath!.isEmpty
-                        ? Text(
-                            char.name.isNotEmpty
-                                ? char.name[0].toUpperCase()
-                                : '?',
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      char.name,
+                  return CheckboxListTile(
+                    title: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 16,
+                          backgroundImage: adaptiveImageProvider(
+                            char.avatarPath,
+                          ),
+                          child:
+                              char.avatarPath == null ||
+                                  char.avatarPath!.isEmpty
+                              ? Text(
+                                  char.name.isNotEmpty
+                                      ? char.name[0].toUpperCase()
+                                      : '?',
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            char.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    subtitle: Text(
+                      char.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                    value: isChecked,
+                    onChanged: (val) {
+                      setState(() {
+                        if (val == true) {
+                          _selectedIds.add(char.id);
+                        } else {
+                          _selectedIds.remove(char.id);
+                        }
+                      });
+                    },
+                  );
+                },
               ),
-              subtitle: Text(
-                char.description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              value: isChecked,
-              onChanged: (val) {
-                setState(() {
-                  if (val == true) {
-                    _selectedIds.add(char.id);
-                  } else {
-                    _selectedIds.remove(char.id);
-                  }
-                });
-              },
-            );
-          },
-        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(loc.get('cancel')),
+        ),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(context);
+            widget.onSelected(const []);
+          },
+          child: Text(loc.get('createEmptyChat')),
         ),
         ElevatedButton(
           onPressed: _selectedIds.isEmpty
@@ -453,7 +444,7 @@ class _CharacterSelectDialogState extends State<CharacterSelectDialog> {
                   Navigator.pop(context);
                   widget.onSelected(_selectedIds);
                 },
-          child: Text(loc.get('ok')),
+          child: Text(loc.get('createWithSelectedCharacters')),
         ),
       ],
     );

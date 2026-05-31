@@ -15,7 +15,12 @@ Playbook 是一个基于 Flutter 开发的现代、响应式且功能丰富的�
   - 支持 Token 估算和实时验证的输入区域。
   - 多会话并发管理与聊天历史记录列表。
   - 👥 **多角色群聊与 AI-DM 跑团模式**：支持在单个聊天室中与多个角色同时进行角色扮演。AI 将充当跑团主持人 (DM) 进行剧情叙事与环境描写（使用 `[DM]` 前缀），并根据上下文扮演不同的角色进行对话输出（使用 `[角色名]` 前缀）。
-  - 🧠 **智能上下文召回与自动摘要**：动态管理 Token 预算，当上下文超出阈值时自动调用 LLM 对早期对话进行智能摘要，并自动检索与匹配相关上下文。
+  - 🎭 **灵活的发言人切换与分身皮肤**：支持在发送消息前自由切换发言人身份，可以扮演默认玩家、旁白/DM（用于环境与场景描写）或角色库中的任意角色。
+  - 📝 **空白会话与自由绑定**：支持创建不绑定任何角色的空白会话，可以用于普通闲聊，也可以在后续随时绑定角色和世界书。
+  - 🏷️ **自动标题生成与重命名**：自动根据首条消息和参与角色智能生成对话标题，支持手动修改会话标题。
+  - 🧹 **分支与消息递归删除**：删除单条消息时可递归清理后续所有分支回复，维护整洁的剧情线。
+  - 🧠 **提示词缓存（Prompt Caching）友好型上下文优化**：调整上下文拼接顺序，将最静态的 System 和摘要 Summary 前置，动态的世界书上下文和历史消息后置。引入对话轮数级（锁定 4 轮）的世界书条目防抖/锁死机制，防止前缀抖动以极大提升缓存命中率、降低延迟与成本。
+  - 🛠️ **丰富的消息交互操作**：支持以特定角色视角重写消息、局部选区续写、编辑消息以及锁定当前分支为主线。
 - 🔮 **AI 设定提取器**：支持手动粘贴大段背景故事文本或选择分析已有对话历史，利用 AI 自动提取结构化的角色卡设定及世界观百科词条，并支持一键导入现有或新建的世界书中。
 - 📌 **故事状态与追踪**：在聊天侧边栏配置面板中动态添加、编辑和开关 6 类故事状态约束（人物状态、地点状态、事件/伏笔、角色关系、写作禁忌、风格约束），确保 AI 在生成后续剧情时严格遵循世界观现状与逻辑现状。
 - ⚙️ **自定义 API 配置**：设置自定义 API 端点（支持任何兼容 OpenAI 接口的服务）、自定义模型名称、API Key、Temperature 以及最大 Token 生成限制。
@@ -88,33 +93,33 @@ Playbook 是一个基于 Flutter 开发的现代、响应式且功能丰富的�
 graph TD
     Start["1. 用户发送新消息 (Trigger SendChatMessage)"] --> InitBudget["2. 初始化 Token 预算<br/>budget = contextWindow - maxTokens"]
     
-    InitBudget --> GenSystem["3. 构建 System Prompt<br/>(支持单次会话 systemPromptOverride 覆盖角色预设)"]
+    InitBudget --> GenSystem["3. 构建 System Prompt<br/>(支持单次会话 systemPromptOverride 或角色预设)"]
     GenSystem --> SubSystemBudget["扣减预算: budget -= TokenEstimator(systemPrompt)"]
     
-    SubSystemBudget --> FetchWorldBook{"4. 是否关联世界书 (worldBookIds)?"}
+    SubSystemBudget --> FetchSummary{"4. 是否有对话摘要 (Summary)?"}
+    FetchSummary -- 是 --> BuildSummary["生成 summary 系统消息"]
+    BuildSummary --> SubSummaryBudget["扣减预算: budget -= TokenEstimator(summary)"]
+    SubSummaryBudget --> FetchStoryState
     
-    FetchWorldBook -- 是 --> ExtractRecent["获取最近 12 条消息内容拼接作为检索文本"]
-    ExtractRecent --> MatchEntries["匹配关键字 & 去重"]
-    MatchEntries --> ScoreEntries["算分排序<br/>- 始终开启词 (*, always): +1000分<br/>- 普通词: 词长与频次加权算分<br/>- 按得分与 priority 降序排列"]
-    ScoreEntries --> LimitEntries["预算限制过滤<br/>- 条目数 <= 12<br/>- 总 Token <= 1200"]
-    LimitEntries --> BuildWorldContext["生成 world_context 系统消息"]
-    BuildWorldContext --> SubWbBudget["扣减预算: budget -= TokenEstimator(worldContext)"]
-    SubWbBudget --> FetchStoryState
-    
-    FetchWorldBook -- 否 --> FetchStoryState{"5. 是否有激活的故事状态 (Story States)?"}
+    FetchSummary -- 否 --> FetchStoryState{"5. 是否有激活的故事状态 (Story States)?"}
     
     FetchStoryState -- 是 --> FormatStoryState["按人物/地点/事件/关系/禁忌/风格分类拼接"]
     FormatStoryState --> BuildStateContext["生成 story_states_context 系统消息"]
     BuildStateContext --> SubStateBudget["扣减预算: budget -= TokenEstimator(statesContext)"]
-    SubStateBudget --> FetchSummary
+    SubStateBudget --> FetchWorldBook
     
-    FetchStoryState -- 否 --> FetchSummary{"6. 是否有对话摘要 (Summary)?"}
+    FetchStoryState -- 否 --> FetchWorldBook{"6. 是否关联世界书 (worldBookIds)?"}
     
-    FetchSummary -- 是 --> BuildSummary["生成 summary 系统消息"]
-    BuildSummary --> SubSummaryBudget["扣减预算: budget -= TokenEstimator(summary)"]
-    SubSummaryBudget --> FillRecentMessages
+    FetchWorldBook -- 是 --> ExtractRecent["获取最近 12 条消息内容拼接作为检索文本"]
+    ExtractRecent --> MatchEntries["匹配关键字 & 去重"]
+    MatchEntries --> ScoreEntries["算分排序<br/>- 始终开启词 (*, always): +1000分<br/>- 普通词: 词长与频次加权算分<br/>- 按得分与 priority 降序及名称字母排序"]
+    ScoreEntries --> LockEntries["锁定防抖机制<br/>(条目锁定 4 轮对话，防止前缀抖动以提升缓存命中率)"]
+    LockEntries --> LimitEntries["预算限制过滤<br/>- 条目数 <= 12<br/>- 总 Token <= 1200"]
+    LimitEntries --> BuildWorldContext["生成 world_context 系统消息"]
+    BuildWorldContext --> SubWbBudget["扣减预算: budget -= TokenEstimator(worldContext)"]
+    SubWbBudget --> FillRecentMessages
     
-    FetchSummary -- 否 --> FillRecentMessages["7. 反向遍历填充历史消息 (Recent Messages)"]
+    FetchWorldBook -- 否 --> FillRecentMessages["7. 反向遍历填充历史消息 (Recent Messages)"]
     
     FillRecentMessages --> FormatSpeaker["为每条消息添加说话人前缀<br/>(如 [DM], [User], [角色名])"]
     FormatSpeaker --> FitMessages{"预算 budget 是否足够?"}
@@ -163,9 +168,9 @@ lib/
 
 ## 未来路线图 / 待办事项 (Roadmap / TODO)
 
-- [ ] **大模型提示词缓存（Prompt Caching）友好型上下文重构**：
-  - 调整 `BuildPrompt` 的上下文拼接顺序，将最静态的核心设定（`System`）和历史摘要（`Summary`）前置，将频繁变动的动态世界书（`World Context`）和最近聊天记录（`Recent Messages`）后置，确保长文本对话的高缓存命中率（Cache Hit Rate），降低延迟与费用。
-  - 引入世界书条目防抖/锁死机制，防止短轮数内频繁插拔导致前缀失效。
+- [x] **大模型提示词缓存（Prompt Caching）友好型上下文重构**：
+  - [x] 调整 `BuildPrompt` 的上下文拼接顺序，将最静态的核心设定（`System`）和历史摘要（`Summary`）前置，将频繁变动的动态世界书（`World Context`）和最近聊天记录（`Recent Messages`）后置，确保长文本对话的高缓存命中率（Cache Hit Rate），降低延迟与费用。
+  - [x] 引入世界书条目防抖/锁死机制，防止短轮数内频繁插拔导致前缀失效。
 
 ---
 

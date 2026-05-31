@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/localization/app_localizations.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/world_book.dart';
 import '../../../../domain/entities/story_state.dart';
@@ -77,6 +78,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final loc = AppLocalizations.of(context)!;
 
     return Drawer(
       child: SafeArea(
@@ -84,7 +86,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
           padding: const EdgeInsets.all(16.0),
           children: [
             Text(
-              'Session Configuration',
+              loc.get('sessionConfiguration'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -93,7 +95,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
 
             // Temperature slider
             Text(
-              'Temperature: ${_temperature.toStringAsFixed(1)}',
+              loc
+                  .get('temperatureValue')
+                  .replaceAll('{value}', _temperature.toStringAsFixed(1)),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 8),
@@ -111,7 +115,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
               },
             ),
             Text(
-              'Lower values are more focused/deterministic, higher values are more creative/random.',
+              loc.get('temperatureHelp'),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -120,7 +124,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
 
             // Max Tokens
             Text(
-              'Max Response Tokens: $_maxTokens',
+              loc
+                  .get('maxResponseTokensValue')
+                  .replaceAll('{value}', '$_maxTokens'),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 8),
@@ -147,15 +153,16 @@ class _ChatDrawerState extends State<ChatDrawer> {
 
             // System prompt override
             Text(
-              'System Instruction Override',
+              loc.get('systemInstructionOverride'),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _promptController,
               maxLines: 6,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Speak like a pirate...',
+              decoration: InputDecoration(
+                hintText: loc.get('systemInstructionHint'),
+                helperText: loc.get('systemInstructionOverrideHelp'),
                 border: OutlineInputBorder(),
               ),
               onChanged: (_) => _triggerChanged(),
@@ -166,7 +173,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
 
             // Select characters
             Text(
-              '会话参与角色',
+              loc.get('chatParticipants'),
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -207,7 +214,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
 
             // Select world books
             Text(
-              '会话关联世界书',
+              loc.get('linkedWorldBooks'),
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -215,7 +222,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
             const SizedBox(height: 8),
             widget.allAvailableWorldBooks.isEmpty
                 ? Text(
-                    '无可用世界书',
+                    loc.get('noAvailableWorldBooks'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -258,14 +265,14 @@ class _ChatDrawerState extends State<ChatDrawer> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '故事状态与追踪',
+                  loc.get('storyStateTracking'),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline),
-                  tooltip: '添加故事状态',
+                  tooltip: loc.get('addStoryState'),
                   onPressed: () => _showAddStoryStateDialog(context),
                 ),
               ],
@@ -273,7 +280,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
             const SizedBox(height: 8),
             widget.storyStates.isEmpty
                 ? Text(
-                    '暂无故事状态/约束设定',
+                    loc.get('noStoryStates'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -366,19 +373,20 @@ class _ChatDrawerState extends State<ChatDrawer> {
   }
 
   String _categoryLabel(StoryStateCategory cat) {
+    final loc = AppLocalizations.of(context)!;
     switch (cat) {
       case StoryStateCategory.character:
-        return '人物状态';
+        return loc.get('storyStateCharacter');
       case StoryStateCategory.location:
-        return '地点状态';
+        return loc.get('storyStateLocation');
       case StoryStateCategory.event:
-        return '事件/伏笔';
+        return loc.get('storyStateEvent');
       case StoryStateCategory.relationship:
-        return '角色关系';
+        return loc.get('storyStateRelationship');
       case StoryStateCategory.taboo:
-        return '写作禁忌';
+        return loc.get('storyStateTaboo');
       case StoryStateCategory.style:
-        return '风格约束';
+        return loc.get('storyStateStyle');
     }
   }
 
@@ -389,16 +397,19 @@ class _ChatDrawerState extends State<ChatDrawer> {
     showDialog(
       context: context,
       builder: (ctx) {
+        final loc = AppLocalizations.of(ctx)!;
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text('添加故事状态/线索'),
+              title: Text(loc.get('addStoryStateDialog')),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<StoryStateCategory>(
                     initialValue: selectedCategory,
-                    decoration: const InputDecoration(labelText: '状态类别'),
+                    decoration: InputDecoration(
+                      labelText: loc.get('storyStateCategory'),
+                    ),
                     items: StoryStateCategory.values.map((cat) {
                       return DropdownMenuItem(
                         value: cat,
@@ -417,10 +428,10 @@ class _ChatDrawerState extends State<ChatDrawer> {
                   TextField(
                     controller: contentController,
                     maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: '状态描述 / 规则约束',
-                      border: OutlineInputBorder(),
-                      hintText: '描述具体线索、角色现状、伏笔、或 AI 生成时的写作禁忌。',
+                    decoration: InputDecoration(
+                      labelText: loc.get('storyStateContentLabel'),
+                      border: const OutlineInputBorder(),
+                      hintText: loc.get('storyStateContentHint'),
                     ),
                   ),
                 ],
@@ -428,7 +439,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('取消'),
+                  child: Text(loc.get('cancel')),
                 ),
                 FilledButton(
                   onPressed: () {
@@ -438,7 +449,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
                     }
                     Navigator.pop(ctx);
                   },
-                  child: const Text('添加'),
+                  child: Text(loc.get('add')),
                 ),
               ],
             );
@@ -455,16 +466,19 @@ class _ChatDrawerState extends State<ChatDrawer> {
     showDialog(
       context: context,
       builder: (ctx) {
+        final loc = AppLocalizations.of(ctx)!;
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text('编辑故事状态/线索'),
+              title: Text(loc.get('editStoryStateDialog')),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<StoryStateCategory>(
                     initialValue: selectedCategory,
-                    decoration: const InputDecoration(labelText: '状态类别'),
+                    decoration: InputDecoration(
+                      labelText: loc.get('storyStateCategory'),
+                    ),
                     items: StoryStateCategory.values.map((cat) {
                       return DropdownMenuItem(
                         value: cat,
@@ -483,9 +497,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
                   TextField(
                     controller: contentController,
                     maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: '状态描述 / 规则约束',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: loc.get('storyStateContentLabel'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ],
@@ -493,7 +507,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('取消'),
+                  child: Text(loc.get('cancel')),
                 ),
                 FilledButton(
                   onPressed: () {
@@ -508,7 +522,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
                     }
                     Navigator.pop(ctx);
                   },
-                  child: const Text('保存'),
+                  child: Text(loc.get('save')),
                 ),
               ],
             );

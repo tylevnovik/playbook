@@ -9,6 +9,7 @@ import '../../../domain/repositories/chat_repository.dart';
 import '../../common/widgets/desktop_chat_sidebar.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../../common/widgets/adaptive_image.dart';
+import '../../common/utils/chat_display.dart';
 import 'bloc/home_bloc.dart';
 
 class HomePage extends StatelessWidget {
@@ -77,20 +78,20 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
                   // 过滤会话
                   final chats = allChats.where((chat) {
                     if (_searchQuery.trim().isEmpty) return true;
+                    final query = _searchQuery.toLowerCase();
                     final chatCharacters = state.characters
                         .where((c) => chat.characterIds.contains(c.id))
                         .toList();
+                    final titleMatch =
+                        chat.title != null &&
+                        chat.title!.toLowerCase().contains(query);
                     final nameMatch = chatCharacters.any(
-                      (c) => c.name.toLowerCase().contains(
-                        _searchQuery.toLowerCase(),
-                      ),
+                      (c) => c.name.toLowerCase().contains(query),
                     );
                     final summaryMatch =
                         chat.summary != null &&
-                        chat.summary!.toLowerCase().contains(
-                          _searchQuery.toLowerCase(),
-                        );
-                    return nameMatch || summaryMatch;
+                        chat.summary!.toLowerCase().contains(query);
+                    return titleMatch || nameMatch || summaryMatch;
                   }).toList();
 
                   if (chats.isEmpty) {
@@ -105,13 +106,15 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            _searchQuery.isEmpty ? '暂无会话' : '未匹配到会话',
+                            _searchQuery.isEmpty
+                                ? loc.get('noChats')
+                                : loc.get('noChatMatches'),
                             style: theme.textTheme.titleMedium,
                           ),
                           const SizedBox(height: 8),
                           if (_searchQuery.isEmpty)
                             Text(
-                              '点击右下方按钮发起新对话',
+                              loc.get('tapFabToCreateChat'),
                               style: theme.textTheme.bodyMedium,
                             ),
                         ],
@@ -128,19 +131,8 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
                           .where((c) => chat.characterIds.contains(c.id))
                           .toList();
 
-                      String displayName = '未命名会话';
-                      String? displayAvatar;
-                      if (chatCharacters.isNotEmpty) {
-                        if (chatCharacters.length == 1) {
-                          displayName = chatCharacters.first.name;
-                          displayAvatar = chatCharacters.first.avatarPath;
-                        } else {
-                          displayName = chatCharacters
-                              .map((c) => c.name)
-                              .join(', ');
-                          displayAvatar = chatCharacters.first.avatarPath;
-                        }
-                      }
+                      final displayName = chatDisplayTitle(chat, loc);
+                      final displayAvatar = chatDisplayAvatar(chatCharacters);
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
@@ -172,11 +164,7 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
                           ),
                           subtitle: Text(
                             chat.summary ??
-                                (chatCharacters.length > 1
-                                    ? '群聊 (${chatCharacters.length}个角色)'
-                                    : (chatCharacters.isNotEmpty
-                                          ? chatCharacters.first.description
-                                          : '无参与角色')),
+                                chatParticipantSubtitle(chatCharacters, loc),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -211,30 +199,6 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
     final loc = AppLocalizations.of(context)!;
     final characters = homeState.characters;
 
-    if (characters.isEmpty) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(loc.get('createChat')),
-          content: Text(loc.get('noCharactersToChat')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(loc.get('cancel')),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                context.go('/characters');
-              },
-              child: Text(loc.get('characters')),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
     showDialog(
       context: context,
       builder: (dialogCtx) {
@@ -248,7 +212,11 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
             result.fold(
               (failure) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('创建会话失败: ${failure.message}')),
+                  SnackBar(
+                    content: Text(
+                      '${loc.get('createChatFailed')}: ${failure.message}',
+                    ),
+                  ),
                 );
               },
               (chat) {
@@ -281,7 +249,11 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
               result.fold(
                 (failure) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('删除会话失败: ${failure.message}')),
+                    SnackBar(
+                      content: Text(
+                        '${loc.get('deleteChatFailed')}: ${failure.message}',
+                      ),
+                    ),
                   );
                 },
                 (_) {
@@ -340,7 +312,7 @@ class _HomeDesktopView extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '选择左侧会话开始聊天，或者点击下方按钮发起新对话。',
+                    loc.get('selectChatOrCreate'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -374,30 +346,6 @@ class _HomeDesktopView extends StatelessWidget {
     final loc = AppLocalizations.of(context)!;
     final characters = homeState.characters;
 
-    if (characters.isEmpty) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(loc.get('createChat')),
-          content: Text(loc.get('noCharactersToChat')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(loc.get('cancel')),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                context.go('/characters');
-              },
-              child: Text(loc.get('characters')),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
     showDialog(
       context: context,
       builder: (dialogCtx) {
@@ -411,7 +359,11 @@ class _HomeDesktopView extends StatelessWidget {
             result.fold(
               (failure) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('创建会话失败: ${failure.message}')),
+                  SnackBar(
+                    content: Text(
+                      '${loc.get('createChatFailed')}: ${failure.message}',
+                    ),
+                  ),
                 );
               },
               (chat) {

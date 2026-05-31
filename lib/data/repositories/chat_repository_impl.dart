@@ -140,6 +140,30 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
+  Future<Either<Failure, void>> deleteMessage(String id) async {
+    try {
+      final map = await _messageDao.getById(id);
+      if (map == null) return const Right(null);
+
+      final chatId = map['chat_id'] as String;
+      await _messageDao.delete(id);
+
+      final chatMap = await _chatDao.getById(chatId);
+      if (chatMap != null) {
+        final chat = ChatModel.fromMap(chatMap);
+        await _chatDao.update(
+          chat.id,
+          ChatModel.toMap(chat.copyWith(updatedAt: DateTime.now())),
+        );
+      }
+
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, List<Message>>> getBranchMessages(
     String chatId,
     String? leafMessageId,

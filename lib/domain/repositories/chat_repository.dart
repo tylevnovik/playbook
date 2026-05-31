@@ -16,7 +16,17 @@ abstract class ChatRepository {
   Future<Either<Failure, List<Message>>> getMessages(String chatId);
   Future<Either<Failure, Message>> getMessage(String id);
   Future<Either<Failure, Message>> saveMessage(Message message);
-  Future<Either<Failure, List<Message>>> getBranchMessages(String chatId, String? leafMessageId);
-  Future<Either<Failure, List<Message>>> getMessageBranches(String chatId, String parentId);
-  Future<Either<Failure, void>> toggleMessageCanon(String messageId, bool isCanon);
+  Future<Either<Failure, void>> deleteMessage(String id);
+  Future<Either<Failure, List<Message>>> getBranchMessages(
+    String chatId,
+    String? leafMessageId,
+  );
+  Future<Either<Failure, List<Message>>> getMessageBranches(
+    String chatId,
+    String parentId,
+  );
+  Future<Either<Failure, void>> toggleMessageCanon(
+    String messageId,
+    bool isCanon,
+  );
 }

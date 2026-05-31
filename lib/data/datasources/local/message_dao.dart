@@ -13,7 +13,11 @@ class MessageDao {
 
   Future<Map<String, dynamic>?> getById(String id) async {
     final db = await DatabaseService.database;
-    final results = await db.query('messages', where: 'id = ?', whereArgs: [id]);
+    final results = await db.query(
+      'messages',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     return results.isNotEmpty ? results.first : null;
   }
 
@@ -27,10 +31,13 @@ class MessageDao {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getBranch(String chatId, String? leafId) async {
+  Future<List<Map<String, dynamic>>> getBranch(
+    String chatId,
+    String? leafId,
+  ) async {
     final db = await DatabaseService.database;
     final messages = <Map<String, dynamic>>[];
-    
+
     String? currentId = leafId;
     while (currentId != null) {
       final msg = await getById(currentId);
@@ -38,7 +45,7 @@ class MessageDao {
       messages.insert(0, msg);
       currentId = msg['parent_id'] as String?;
     }
-    
+
     // If no leaf specified, get the first/root branch
     if (leafId == null) {
       final roots = await db.query(
@@ -55,19 +62,22 @@ class MessageDao {
         return await _buildBranch(chatId, canonRoot['id'] as String);
       }
     }
-    
+
     return messages;
   }
 
-  Future<List<Map<String, dynamic>>> _buildBranch(String chatId, String rootId) async {
+  Future<List<Map<String, dynamic>>> _buildBranch(
+    String chatId,
+    String rootId,
+  ) async {
     final messages = <Map<String, dynamic>>[];
     String? currentId = rootId;
-    
+
     while (currentId != null) {
       final msg = await getById(currentId);
       if (msg == null) break;
       messages.add(msg);
-      
+
       final children = await getChildren(currentId);
       if (children.isEmpty) {
         currentId = null;
@@ -79,7 +89,7 @@ class MessageDao {
         currentId = canonChild['id'] as String;
       }
     }
-    
+
     return messages;
   }
 
@@ -87,10 +97,10 @@ class MessageDao {
     final db = await DatabaseService.database;
     final msg = await getById(id);
     if (msg == null) return;
-    
+
     final parentId = msg['parent_id'] as String?;
     final chatId = msg['chat_id'] as String;
-    
+
     if (isCanon) {
       // Clear canon flag for all siblings (sharing same parentId and chatId)
       if (parentId != null) {
@@ -108,7 +118,7 @@ class MessageDao {
           whereArgs: [chatId],
         );
       }
-      
+
       // Set canon flag for the target message
       await db.update(
         'messages',
@@ -138,6 +148,21 @@ class MessageDao {
 
   Future<void> delete(String id) async {
     final db = await DatabaseService.database;
-    await db.delete('messages', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      Future<void> deleteWithChildren(String messageId) async {
+        final children = await txn.query(
+          'messages',
+          columns: ['id'],
+          where: 'parent_id = ?',
+          whereArgs: [messageId],
+        );
+        for (final child in children) {
+          await deleteWithChildren(child['id'] as String);
+        }
+        await txn.delete('messages', where: 'id = ?', whereArgs: [messageId]);
+      }
+
+      await deleteWithChildren(id);
+    });
   }
 }

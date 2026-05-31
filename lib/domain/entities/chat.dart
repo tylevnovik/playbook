@@ -4,6 +4,7 @@ class Chat extends Equatable {
   final String id;
   final List<String> characterIds;
   final List<String> worldBookIds;
+  final String? title;
   final String? summary;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -12,6 +13,7 @@ class Chat extends Equatable {
     required this.id,
     required this.characterIds,
     required this.worldBookIds,
+    this.title,
     this.summary,
     required this.createdAt,
     required this.updatedAt,
@@ -20,6 +22,7 @@ class Chat extends Equatable {
   Chat copyWith({
     List<String>? characterIds,
     List<String>? worldBookIds,
+    String? title,
     String? summary,
     DateTime? updatedAt,
   }) {
@@ -27,6 +30,7 @@ class Chat extends Equatable {
       id: id,
       characterIds: characterIds ?? this.characterIds,
       worldBookIds: worldBookIds ?? this.worldBookIds,
+      title: title ?? this.title,
       summary: summary ?? this.summary,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -34,5 +38,13 @@ class Chat extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, characterIds, worldBookIds, summary];
+  List<Object?> get props => [
+    id,
+    characterIds,
+    worldBookIds,
+    title,
+    summary,
+    createdAt,
+    updatedAt,
+  ];
 }

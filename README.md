@@ -15,7 +15,12 @@ Playbook is a modern, responsive, and feature-rich Flutter application designed 
   - Interactive input box with token estimation and real-time validation.
   - Multi-session management with historical chat threads.
   - 👥 **Multi-Character Group Chat & DM Mode**: Run roleplays with multiple characters in a single chat room. The AI acts as a Dungeon Master (DM) and orchestrator, supporting scene narrations under `[DM]` and distinct character dialogues with `[Character Name]` prefixes.
-  - 🧠 **Smart Context Recall & Auto-Summarization**: Dynamically manage context window budgets, automatically summarizing older conversation history using the LLM when thresholds are reached, and recalling matching contexts automatically.
+  - 🎭 **Flexible Speaker Switching & Identity Skins**: Seamlessly switch your identity before sending a message to speak as the player (default username), Narrator/DM (for setting the scene), or any character in your library.
+  - 📝 **Blank / Character-less Chat**: Create conversations without pre-bound characters, allowing you to discuss general topics or bind characters and world books later.
+  - 🏷️ **Auto-Title & Chat Renaming**: Automatically generates relevant chat titles based on the first message and participants, with the ability to manually rename them.
+  - 🧹 **Recursive Message & Branch Deletion**: Deleting a message recursively cleans up all subsequent branched replies, ensuring a clean history.
+  - 🧠 **Prompt Caching Friendly Context Optimization**: Assembly order is optimized to place static layers (System, Summary) at the top, and dynamic layers (World Book context, Recent Messages) at the bottom. Features a message-count-based lock/debounce mechanism for matched World Book entries (locked for 4 message turns) to prevent prefix jitter and maximize prompt caching.
+  - 🛠️ **Rich Message Context Actions**: Rewrite messages from a specific character's perspective, edit messages, continue local selection, and pin a branch as the mainline.
 - 🔮 **AI Worldview Extractor**: Analyze large background texts or past chat histories to automatically parse and extract structured character profiles and world book lore entries, importing them to new/existing world books with one click.
 - 📌 **Story State & Tracking**: Add, edit, and toggle 6 categories of story state constraints (Character, Location, Event, Relationship, Taboo, Style) dynamically in the chat settings drawer to maintain plot consistency and writing rules.
 - ⚙️ **Custom API Configuration**: Set up custom API endpoints (OpenAI-compatible), custom model names, API keys, temperature, and maximum token outputs.
@@ -86,35 +91,35 @@ To maintain character consistency, world lore integrity, and adhere to active st
 graph TD
     Start["1. User Sends Message (Trigger SendChatMessage)"] --> InitBudget["2. Initialize Token Budget<br/>budget = contextWindow - maxTokens"]
     
-    InitBudget --> GenSystem["3. Build System Prompt<br/>(Supports single-session systemPromptOverride)"]
+    InitBudget --> GenSystem["3. Build System Prompt<br/>(Supports single-session systemPromptOverride or character prompt)"]
     GenSystem --> SubSystemBudget["Deduct Budget: budget -= TokenEstimator(systemPrompt)"]
     
-    SubSystemBudget --> FetchWorldBook{"4. Has Linked World Books (worldBookIds)?"}
+    SubSystemBudget --> FetchSummary{"4. Has Conversation Summary?"}
+    FetchSummary -- Yes --> BuildSummary["Generate summary system message"]
+    BuildSummary --> SubSummaryBudget["Deduct Budget: budget -= TokenEstimator(summary)"]
+    SubSummaryBudget --> FetchStoryState
     
-    FetchWorldBook -- Yes --> ExtractRecent["Concat last 12 messages as search text"]
-    ExtractRecent --> MatchEntries["Match Keywords & Deduplicate"]
-    MatchEntries --> ScoreEntries["Score & Sort Entries<br/>- Always-on keywords (*, always): +1000 pts<br/>- Normal keywords: length & frequency weighted<br/>- Sort desc by score and priority"]
-    ScoreEntries --> LimitEntries["Budget Constraints Filter<br/>- Max entries <= 12<br/>- Max Tokens <= 1200"]
-    LimitEntries --> BuildWorldContext["Generate world_context system message"]
-    BuildWorldContext --> SubWbBudget["Deduct Budget: budget -= TokenEstimator(worldContext)"]
-    SubWbBudget --> FetchStoryState
-    
-    FetchWorldBook -- No --> FetchStoryState{"5. Has Active Story States?"}
+    FetchSummary -- No --> FetchStoryState{"5. Has Active Story States?"}
     
     FetchStoryState -- Yes --> FormatStoryState["Group and concat states by category"]
     FormatStoryState --> BuildStateContext["Generate story_states_context system message"]
     BuildStateContext --> SubStateBudget["Deduct Budget: budget -= TokenEstimator(statesContext)"]
-    SubStateBudget --> FetchSummary
+    SubStateBudget --> FetchWorldBook
     
-    FetchStoryState -- No --> FetchSummary{"6. Has Conversation Summary?"}
+    FetchStoryState -- No --> FetchWorldBook{"6. Has Linked World Books (worldBookIds)?"}
     
-    FetchSummary -- Yes --> BuildSummary["Generate summary system message"]
-    BuildSummary --> SubSummaryBudget["Deduct Budget: budget -= TokenEstimator(summary)"]
-    SubSummaryBudget --> FillRecentMessages
+    FetchWorldBook -- Yes --> ExtractRecent["Concat last 12 messages as search text"]
+    ExtractRecent --> MatchEntries["Match Keywords & Deduplicate"]
+    MatchEntries --> ScoreEntries["Score & Sort Entries<br/>(with alphabetical fallback)"]
+    ScoreEntries --> LockEntries["Stable Lock & Debounce<br/>(Locked for 4 message turns to prevent prefix jitter)"]
+    LockEntries --> LimitEntries["Budget Constraints Filter<br/>- Max entries <= 12<br/>- Max Tokens <= 1200"]
+    LimitEntries --> BuildWorldContext["Generate world_context system message"]
+    BuildWorldContext --> SubWbBudget["Deduct Budget: budget -= TokenEstimator(worldContext)"]
+    SubWbBudget --> FillRecentMessages
     
-    FetchSummary -- No --> FillRecentMessages["7. Backwards-traverse recent messages"]
+    FetchWorldBook -- No --> FillRecentMessages["7. Backwards-traverse recent messages"]
     
-    FillRecentMessages --> FormatSpeaker["Add speaker prefix to each message<br/>(e.g., [DM], [User], [CharName])"]
+    FillRecentMessages --> FormatSpeaker["Add speaker prefix to each message<br/>(e.g., [DM], [User], [CharName], fallback)"]
     FormatSpeaker --> FitMessages{"Does budget allow?"}
     FitMessages -- Yes --> AddMessage["Add to payload & update budget"]
     AddMessage --> NextMessage{"Have earlier messages?"}
@@ -161,9 +166,9 @@ lib/
 
 ## Roadmap / TODO
 
-- [ ] **Prompt Caching Friendly Context Refactoring**:
-  - Reorder the payload assembly in `BuildPrompt` by moving highly static layers (e.g., core `System` instructions and conversation `Summary`) to the absolute top, and placing frequently changing segments (e.g., dynamic `World Context` and `Recent Messages`) at the bottom. This ensures high Cache Hit Rates in long chats, reducing latency and cost.
-  - Implement a lock/debounce mechanism for matched World Book entries to prevent frequent context-prefix jitter.
+- [x] **Prompt Caching Friendly Context Refactoring**:
+  - [x] Reorder the payload assembly in `BuildPrompt` by moving highly static layers (e.g., core `System` instructions and conversation `Summary`) to the absolute top, and placing frequently changing segments (e.g., dynamic `World Context` and `Recent Messages`) at the bottom. This ensures high Cache Hit Rates in long chats, reducing latency and cost.
+  - [x] Implement a lock/debounce mechanism for matched World Book entries to prevent frequent context-prefix jitter.
 
 ---
 

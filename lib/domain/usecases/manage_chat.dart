@@ -27,11 +27,21 @@ class ManageChat {
     return repository.getMessages(chatId);
   }
 
-  Future<Either<Failure, List<Message>>> switchBranch(String chatId, String? leafMessageId) {
+  Future<Either<Failure, void>> deleteMessage(String id) {
+    return repository.deleteMessage(id);
+  }
+
+  Future<Either<Failure, List<Message>>> switchBranch(
+    String chatId,
+    String? leafMessageId,
+  ) {
     return repository.getBranchMessages(chatId, leafMessageId);
   }
 
-  Future<Either<Failure, List<Message>>> getBranches(String chatId, String parentId) {
+  Future<Either<Failure, List<Message>>> getBranches(
+    String chatId,
+    String parentId,
+  ) {
     return repository.getMessageBranches(chatId, parentId);
   }
 }

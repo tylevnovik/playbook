@@ -129,9 +129,13 @@ class _CharacterListPageState extends State<CharacterListPage> {
     if (!mounted) return;
     result.fold(
       (failure) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('发起对话失败: ${failure.message}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${AppLocalizations.of(context)!.get('startChatFailed')}: ${failure.message}',
+            ),
+          ),
+        );
       },
       (chat) {
         context.read<HomeBloc>().add(LoadCharacters());
@@ -161,9 +165,9 @@ class _CharacterListPageState extends State<CharacterListPage> {
                   _selectedCharacter = null;
                 }
               });
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('角色删除成功')));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(loc.get('characterDeleteSuccess'))),
+              );
             },
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
@@ -186,7 +190,7 @@ class _CharacterListPageState extends State<CharacterListPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.psychology_outlined),
-            tooltip: 'AI 设定提取',
+            tooltip: loc.get('aiSettingsExtractor'),
             onPressed: () => context.go('/extractor'),
           ),
           IconButton(
@@ -315,7 +319,9 @@ class _CharacterListPageState extends State<CharacterListPage> {
                 child: characters.isEmpty
                     ? Center(
                         child: Text(
-                          _searchQuery.isEmpty ? '暂无角色' : '未找到匹配角色',
+                          _searchQuery.isEmpty
+                              ? loc.get('noCharacters')
+                              : loc.get('noCharacterMatches'),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -433,7 +439,9 @@ class _CharacterListPageState extends State<CharacterListPage> {
           child: characters.isEmpty
               ? Center(
                   child: Text(
-                    _searchQuery.isEmpty ? '暂无角色' : '未找到匹配角色',
+                    _searchQuery.isEmpty
+                        ? loc.get('noCharacters')
+                        : loc.get('noCharacterMatches'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -596,30 +604,36 @@ class _CharacterListPageState extends State<CharacterListPage> {
 
           // 核心信息列表
           _buildInfoSection(
-            '人物描述',
+            loc.get('characterDescriptionSection'),
             char.description,
             Icons.description_outlined,
           ),
-          _buildInfoSection('开场白设定', char.greeting, Icons.chat_bubble_outline),
+          _buildInfoSection(
+            loc.get('characterGreetingSection'),
+            char.greeting,
+            Icons.chat_bubble_outline,
+          ),
 
           if (char.systemPrompt != null && char.systemPrompt!.isNotEmpty)
             _buildInfoSection(
-              '系统覆盖指令',
+              loc.get('characterSystemInstructionSection'),
               char.systemPrompt!,
               Icons.psychology_outlined,
             ),
 
           if (char.exampleMessages != null && char.exampleMessages!.isNotEmpty)
             _buildInfoSection(
-              '对话示例',
+              loc.get('characterExampleMessagesSection'),
               char.exampleMessages!,
               Icons.history_edu_outlined,
             ),
 
           // 关联的世界书
           _buildInfoSection(
-            '关联的世界书',
-            linkedBooks.isEmpty ? '无关联的世界书' : linkedBooks.join('、'),
+            loc.get('linkedWorldBooksSection'),
+            linkedBooks.isEmpty
+                ? loc.get('noLinkedWorldBooks')
+                : linkedBooks.join('、'),
             Icons.auto_stories_outlined,
           ),
 
@@ -822,12 +836,12 @@ class _CharacterListPageState extends State<CharacterListPage> {
                   const SizedBox(height: 16),
 
                   _buildInfoSection(
-                    '人物描述',
+                    loc.get('characterDescriptionSection'),
                     char.description,
                     Icons.description_outlined,
                   ),
                   _buildInfoSection(
-                    '开场白设定',
+                    loc.get('characterGreetingSection'),
                     char.greeting,
                     Icons.chat_bubble_outline,
                   ),
@@ -835,14 +849,16 @@ class _CharacterListPageState extends State<CharacterListPage> {
                   if (char.systemPrompt != null &&
                       char.systemPrompt!.isNotEmpty)
                     _buildInfoSection(
-                      '系统覆盖指令',
+                      loc.get('characterSystemInstructionSection'),
                       char.systemPrompt!,
                       Icons.psychology_outlined,
                     ),
 
                   _buildInfoSection(
-                    '关联的世界书',
-                    linkedBooks.isEmpty ? '无关联的世界书' : linkedBooks.join('、'),
+                    loc.get('linkedWorldBooksSection'),
+                    linkedBooks.isEmpty
+                        ? loc.get('noLinkedWorldBooks')
+                        : linkedBooks.join('、'),
                     Icons.auto_stories_outlined,
                   ),
 

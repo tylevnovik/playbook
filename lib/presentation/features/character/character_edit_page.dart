@@ -319,7 +319,9 @@ class _CharacterEditPageState extends State<CharacterEditPage> {
                                                         (b) => b.id == id,
                                                         orElse: () => WorldBook(
                                                           id: id,
-                                                          name: '未知世界书',
+                                                          name: loc.get(
+                                                            'unknownWorldBook',
+                                                          ),
                                                           description: '',
                                                           createdAt:
                                                               DateTime.now(),

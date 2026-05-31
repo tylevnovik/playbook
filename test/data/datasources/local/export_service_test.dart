@@ -67,6 +67,7 @@ void main() {
       });
       await db.insert('chats', {
         'id': 'chat1',
+        'title': 'Ada - Harbor lead',
         'summary': 'Opening scene',
         'created_at': now,
         'updated_at': now,
@@ -150,6 +151,7 @@ void main() {
       expect(await db.query('character_world_books'), hasLength(1));
       expect(await db.query('story_states'), hasLength(1));
       expect(await db.query('messages'), hasLength(1));
+      expect((await db.query('chats')).single['title'], 'Ada - Harbor lead');
       expect(prefs.getString(AppConstants.keyThemeMode), 'dark');
       expect(
         prefs.getString(AppConstants.keyDefaultProviderProfileId),
