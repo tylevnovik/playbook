@@ -167,6 +167,7 @@ class BuildPrompt {
 
     // 4. World book entries stay close to recent messages because they are
     // driven by changing conversation text. A short lock avoids prefix jitter.
+    String? postHistoryWorldContext;
     if (worldBookIds.isNotEmpty) {
       final recentText = messages.reversed
           .take(12)
@@ -184,10 +185,15 @@ class BuildPrompt {
         matchedEntries: allMatchedEntries,
       );
 
-      if (selectedEntries.isNotEmpty) {
-        final worldContext = selectedEntries
-            .map((entry) => '### ${entry.name}\n${entry.content}')
-            .join('\n\n');
+      final beforeEntries = selectedEntries
+          .where((entry) => !_isAfterPositionWorldBookEntry(entry))
+          .toList();
+      final afterEntries = selectedEntries
+          .where(_isAfterPositionWorldBookEntry)
+          .toList();
+
+      if (beforeEntries.isNotEmpty) {
+        final worldContext = _formatWorldContext(beforeEntries);
         tokenBudget -= TokenEstimator.estimate(worldContext);
         if (tokenBudget > 0) {
           promptMessages.add(
@@ -200,6 +206,9 @@ class BuildPrompt {
             ),
           );
         }
+      }
+      if (afterEntries.isNotEmpty) {
+        postHistoryWorldContext = _formatWorldContext(afterEntries);
       }
     }
 
@@ -250,6 +259,21 @@ class BuildPrompt {
               message: msg.content,
             );
       promptMessages.add(msg.copyWith(content: formattedContent));
+    }
+
+    if (postHistoryWorldContext != null) {
+      tokenBudget -= TokenEstimator.estimate(postHistoryWorldContext);
+      if (tokenBudget > 0) {
+        promptMessages.add(
+          Message(
+            id: 'world_context_after',
+            chatId: '',
+            role: MessageRole.system,
+            content: '## World Context\n$postHistoryWorldContext',
+            createdAt: DateTime.now(),
+          ),
+        );
+      }
     }
 
     return Right(promptMessages);
@@ -352,6 +376,42 @@ class BuildPrompt {
     }
 
     return selectedEntries;
+  }
+
+  String _formatWorldContext(List<WorldBookEntry> entries) {
+    return entries
+        .map((entry) => '### ${entry.name}\n${entry.content}')
+        .join('\n\n');
+  }
+
+  bool _isAfterPositionWorldBookEntry(WorldBookEntry entry) {
+    final position = _readWorldBookPosition(entry.metadata);
+    return position == 1 || position == 3 || position == 6;
+  }
+
+  int _readWorldBookPosition(Map<String, dynamic> metadata) {
+    final raw = metadata['raw'];
+    final rawPosition = raw is Map ? raw['position'] : null;
+    return _coerceWorldBookPosition(metadata['position']) ??
+        _coerceWorldBookPosition(rawPosition) ??
+        0;
+  }
+
+  int? _coerceWorldBookPosition(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final parsed = int.tryParse(value);
+      if (parsed != null) return parsed;
+      final normalized = value.toLowerCase().trim();
+      if (normalized.contains('after') || normalized.contains('bottom')) {
+        return 1;
+      }
+      if (normalized.contains('before') || normalized.contains('top')) {
+        return 0;
+      }
+    }
+    return null;
   }
 
   String _buildSystemPrompt(

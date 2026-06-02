@@ -666,6 +666,85 @@ void main() {
     },
   );
 
+  test(
+    'buildPrompt places after-position world book entries after history',
+    () async {
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+
+      final beforeEntry = WorldBookEntry(
+        id: 'entry-before',
+        worldBookId: 'wb1',
+        name: 'Before Lore',
+        keywords: const ['harbor'],
+        content: 'The harbor has a locked gate.',
+        metadata: const {'position': 0},
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final afterEntry = WorldBookEntry(
+        id: 'entry-after',
+        worldBookId: 'wb1',
+        name: 'After Lore',
+        keywords: const ['harbor'],
+        content: 'The tide bell should be remembered after the latest turn.',
+        metadata: const {'position': 1},
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final userMessage = Message(
+        id: 'msg1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'I inspect the harbor.',
+        createdAt: DateTime.now(),
+      );
+
+      when(
+        () => mockWorldBookRepository.matchEntries('wb1', any()),
+      ).thenAnswer((_) async => Right([beforeEntry, afterEntry]));
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      final result = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: null,
+        allCharacters: const [],
+        worldBookIds: const ['wb1'],
+        messages: [userMessage],
+        config: config,
+      );
+
+      result.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final beforeIndex = promptMessages.indexWhere(
+          (message) => message.id == 'world_context',
+        );
+        final messageIndex = promptMessages.indexWhere(
+          (message) => message.id == 'msg1',
+        );
+        final afterIndex = promptMessages.indexWhere(
+          (message) => message.id == 'world_context_after',
+        );
+
+        expect(beforeIndex, greaterThan(0));
+        expect(beforeIndex, lessThan(messageIndex));
+        expect(afterIndex, greaterThan(messageIndex));
+        expect(promptMessages[beforeIndex].content, contains('locked gate'));
+        expect(promptMessages[afterIndex].content, contains('tide bell'));
+      });
+    },
+  );
+
   test('buildPrompt applies prompt preset templates and macros', () async {
     const config = LlmConfig(
       providerType: LlmProviderType.openai,
