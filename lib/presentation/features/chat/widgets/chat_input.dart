@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:collection/collection.dart';
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/utils/slash_command_parser.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/persona.dart';
@@ -93,12 +94,20 @@ class _ChatInputState extends State<ChatInput> {
     if (widget.isSending) return;
     final text = _controller.text.trim();
     if (text.isNotEmpty || _selectedAttachments.isNotEmpty) {
-      widget.onSend(
+      final command = SlashCommandParser.parse(
         text,
+        characters: widget.allAvailableCharacters,
+        personas: widget.personas,
+        defaultPersonaId: widget.defaultPersonaId,
+      );
+      final content = command?.content ?? text;
+      if (content.isEmpty && _selectedAttachments.isEmpty) return;
+      widget.onSend(
+        content,
         _selectedAttachments
             .map((attachment) => attachment.toMessageAttachment())
             .toList(),
-        _selectedSenderId,
+        command == null ? _selectedSenderId : command.senderId,
       );
       _controller.clear();
       setState(() {
