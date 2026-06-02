@@ -116,4 +116,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add settings snapshot export/import that only touches local preferences.
 - [x] Add settings page actions for exporting and importing settings snapshots.
 - [x] Add focused snapshot tests and run verification.
-- [ ] Commit this settings snapshot batch before continuing the roadmap.
+- [x] Commit this settings snapshot batch before continuing the roadmap.
