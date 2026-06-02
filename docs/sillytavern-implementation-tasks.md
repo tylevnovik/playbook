@@ -22,4 +22,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add Persona sender identities to the chat input identity picker.
 - [x] Add settings UI for Persona creation, editing, deletion, and default selection.
 - [x] Add focused Persona tests and run analyze/test/build verification for this batch.
-- [ ] Commit the Persona batch as a small checkpoint before continuing the roadmap.
+- [x] Commit the Persona batch as a small checkpoint before continuing the roadmap.
