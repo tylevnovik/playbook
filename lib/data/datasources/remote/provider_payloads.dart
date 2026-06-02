@@ -12,6 +12,12 @@ Map<String, dynamic> buildOpenAiChatRequest({
     'messages': formatOpenAiMessages(messages, attachments),
     'temperature': config.temperature,
     'max_tokens': config.maxTokens,
+    if (config.topP != null) 'top_p': config.topP,
+    if (config.frequencyPenalty != null)
+      'frequency_penalty': config.frequencyPenalty,
+    if (config.presencePenalty != null)
+      'presence_penalty': config.presencePenalty,
+    if (config.seed != null) 'seed': config.seed,
     if (config.stopStrings.isNotEmpty) 'stop': config.stopStrings,
     if (stream) 'stream': true,
   };
@@ -72,6 +78,8 @@ AnthropicPayload buildAnthropicMessagesRequest({
       'model': config.model,
       'max_tokens': config.maxTokens,
       'temperature': config.temperature,
+      if (config.topP != null) 'top_p': config.topP,
+      if (config.topK != null) 'top_k': config.topK,
       'system': formatted.systemPrompt,
       'messages': formatted.messages,
       if (config.stopStrings.isNotEmpty) 'stop_sequences': config.stopStrings,
@@ -174,6 +182,8 @@ Map<String, dynamic> buildGeminiGenerateContentRequest({
     'generationConfig': {
       'temperature': config.temperature,
       'maxOutputTokens': config.maxTokens,
+      if (config.topP != null) 'topP': config.topP,
+      if (config.topK != null) 'topK': config.topK,
       if (config.stopStrings.isNotEmpty) 'stopSequences': config.stopStrings,
     },
   };

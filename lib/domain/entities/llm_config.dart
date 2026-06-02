@@ -13,6 +13,11 @@ class LlmConfig extends Equatable {
   final int maxTokens;
   final int contextWindow;
   final List<String> stopStrings;
+  final double? topP;
+  final int? topK;
+  final double? frequencyPenalty;
+  final double? presencePenalty;
+  final int? seed;
 
   const LlmConfig({
     this.providerId,
@@ -25,6 +30,11 @@ class LlmConfig extends Equatable {
     this.maxTokens = 1000,
     this.contextWindow = 8000,
     this.stopStrings = const [],
+    this.topP,
+    this.topK,
+    this.frequencyPenalty,
+    this.presencePenalty,
+    this.seed,
   });
 
   LlmConfig copyWith({
@@ -38,6 +48,11 @@ class LlmConfig extends Equatable {
     int? maxTokens,
     int? contextWindow,
     List<String>? stopStrings,
+    double? topP,
+    int? topK,
+    double? frequencyPenalty,
+    double? presencePenalty,
+    int? seed,
   }) {
     return LlmConfig(
       providerId: providerId ?? this.providerId,
@@ -50,6 +65,11 @@ class LlmConfig extends Equatable {
       maxTokens: maxTokens ?? this.maxTokens,
       contextWindow: contextWindow ?? this.contextWindow,
       stopStrings: stopStrings ?? this.stopStrings,
+      topP: topP ?? this.topP,
+      topK: topK ?? this.topK,
+      frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
+      presencePenalty: presencePenalty ?? this.presencePenalty,
+      seed: seed ?? this.seed,
     );
   }
 
@@ -65,6 +85,11 @@ class LlmConfig extends Equatable {
     maxTokens,
     contextWindow,
     stopStrings,
+    topP,
+    topK,
+    frequencyPenalty,
+    presencePenalty,
+    seed,
   ];
 }
 
@@ -78,6 +103,11 @@ class LlmProviderProfile extends Equatable {
   final int contextWindow;
   final int maxTokens;
   final bool isBuiltIn;
+  final double? topP;
+  final int? topK;
+  final double? frequencyPenalty;
+  final double? presencePenalty;
+  final int? seed;
 
   const LlmProviderProfile({
     required this.id,
@@ -89,6 +119,11 @@ class LlmProviderProfile extends Equatable {
     required this.contextWindow,
     required this.maxTokens,
     this.isBuiltIn = false,
+    this.topP,
+    this.topK,
+    this.frequencyPenalty,
+    this.presencePenalty,
+    this.seed,
   });
 
   LlmConfig toConfig() {
@@ -101,6 +136,11 @@ class LlmProviderProfile extends Equatable {
       model: model,
       contextWindow: contextWindow,
       maxTokens: maxTokens,
+      topP: topP,
+      topK: topK,
+      frequencyPenalty: frequencyPenalty,
+      presencePenalty: presencePenalty,
+      seed: seed,
     );
   }
 
@@ -114,6 +154,11 @@ class LlmProviderProfile extends Equatable {
     int? contextWindow,
     int? maxTokens,
     bool? isBuiltIn,
+    double? topP,
+    int? topK,
+    double? frequencyPenalty,
+    double? presencePenalty,
+    int? seed,
   }) {
     return LlmProviderProfile(
       id: id ?? this.id,
@@ -125,6 +170,11 @@ class LlmProviderProfile extends Equatable {
       contextWindow: contextWindow ?? this.contextWindow,
       maxTokens: maxTokens ?? this.maxTokens,
       isBuiltIn: isBuiltIn ?? this.isBuiltIn,
+      topP: topP ?? this.topP,
+      topK: topK ?? this.topK,
+      frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
+      presencePenalty: presencePenalty ?? this.presencePenalty,
+      seed: seed ?? this.seed,
     );
   }
 
@@ -139,6 +189,11 @@ class LlmProviderProfile extends Equatable {
       'context_window': contextWindow,
       'max_tokens': maxTokens,
       'is_built_in': isBuiltIn,
+      'top_p': topP,
+      'top_k': topK,
+      'frequency_penalty': frequencyPenalty,
+      'presence_penalty': presencePenalty,
+      'seed': seed,
     };
   }
 
@@ -159,6 +214,11 @@ class LlmProviderProfile extends Equatable {
       contextWindow: json['context_window'] as int? ?? 8000,
       maxTokens: json['max_tokens'] as int? ?? 1000,
       isBuiltIn: json['is_built_in'] as bool? ?? false,
+      topP: _readDouble(json['top_p']),
+      topK: _readInt(json['top_k']),
+      frequencyPenalty: _readDouble(json['frequency_penalty']),
+      presencePenalty: _readDouble(json['presence_penalty']),
+      seed: _readInt(json['seed']),
     );
   }
 
@@ -173,5 +233,24 @@ class LlmProviderProfile extends Equatable {
     contextWindow,
     maxTokens,
     isBuiltIn,
+    topP,
+    topK,
+    frequencyPenalty,
+    presencePenalty,
+    seed,
   ];
+}
+
+double? _readDouble(Object? value) {
+  if (value is double) return value;
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
+}
+
+int? _readInt(Object? value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value);
+  return null;
 }

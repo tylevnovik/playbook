@@ -185,4 +185,49 @@ void main() {
     );
     expect(gemini['generationConfig']['stopSequences'], ['<|im_end|>', '###']);
   });
+
+  test('provider payloads include sampler controls where supported', () {
+    final samplerConfig = config.copyWith(
+      topP: 0.9,
+      topK: 40,
+      frequencyPenalty: 0.2,
+      presencePenalty: -0.1,
+      seed: 1234,
+    );
+    final messages = [
+      Message(
+        id: 'user1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'hello',
+        createdAt: DateTime(2026),
+      ),
+    ];
+
+    final openAi = buildOpenAiChatRequest(
+      messages: messages,
+      config: samplerConfig,
+    );
+    expect(openAi['top_p'], 0.9);
+    expect(openAi['frequency_penalty'], 0.2);
+    expect(openAi['presence_penalty'], -0.1);
+    expect(openAi['seed'], 1234);
+    expect(openAi.containsKey('top_k'), isFalse);
+
+    final anthropic = buildAnthropicMessagesRequest(
+      messages: messages,
+      config: samplerConfig.copyWith(providerType: LlmProviderType.anthropic),
+    ).body!;
+    expect(anthropic['top_p'], 0.9);
+    expect(anthropic['top_k'], 40);
+    expect(anthropic.containsKey('frequency_penalty'), isFalse);
+    expect(anthropic.containsKey('seed'), isFalse);
+
+    final gemini = buildGeminiGenerateContentRequest(
+      messages: messages,
+      config: samplerConfig.copyWith(providerType: LlmProviderType.gemini),
+    );
+    expect(gemini['generationConfig']['topP'], 0.9);
+    expect(gemini['generationConfig']['topK'], 40);
+  });
 }

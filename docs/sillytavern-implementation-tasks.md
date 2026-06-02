@@ -39,3 +39,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Preserve imported raw SillyTavern metadata while saving user-edited trigger fields.
 - [x] Add localized labels and a compact advanced trigger summary on entry cards.
 - [x] Run UI/data verification and commit this UI batch before continuing the roadmap.
+
+## Batch 5: Provider Sampler Controls
+
+- [x] Add sampler fields to LLM config and provider profiles with JSON persistence.
+- [x] Include top_p/top_k, frequency/presence penalty, and seed in provider payloads where supported.
+- [x] Expose sampler controls in provider settings with localized labels.
+- [x] Add payload tests for sampler parameter emission.
+- [ ] Run verification and commit this provider batch before continuing the roadmap.

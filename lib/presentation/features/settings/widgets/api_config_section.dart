@@ -204,6 +204,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   late final TextEditingController _apiKeyController;
   late final TextEditingController _baseUrlController;
   late final TextEditingController _modelController;
+  late final TextEditingController _topPController;
+  late final TextEditingController _topKController;
+  late final TextEditingController _frequencyPenaltyController;
+  late final TextEditingController _presencePenaltyController;
+  late final TextEditingController _seedController;
 
   @override
   void initState() {
@@ -212,6 +217,21 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _apiKeyController = TextEditingController(text: widget.profile.apiKey);
     _baseUrlController = TextEditingController(text: widget.profile.baseUrl);
     _modelController = TextEditingController(text: widget.profile.model);
+    _topPController = TextEditingController(
+      text: _formatOptional(widget.profile.topP),
+    );
+    _topKController = TextEditingController(
+      text: _formatOptional(widget.profile.topK),
+    );
+    _frequencyPenaltyController = TextEditingController(
+      text: _formatOptional(widget.profile.frequencyPenalty),
+    );
+    _presencePenaltyController = TextEditingController(
+      text: _formatOptional(widget.profile.presencePenalty),
+    );
+    _seedController = TextEditingController(
+      text: _formatOptional(widget.profile.seed),
+    );
   }
 
   @override
@@ -221,6 +241,17 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _syncController(_apiKeyController, widget.profile.apiKey);
     _syncController(_baseUrlController, widget.profile.baseUrl);
     _syncController(_modelController, widget.profile.model);
+    _syncController(_topPController, _formatOptional(widget.profile.topP));
+    _syncController(_topKController, _formatOptional(widget.profile.topK));
+    _syncController(
+      _frequencyPenaltyController,
+      _formatOptional(widget.profile.frequencyPenalty),
+    );
+    _syncController(
+      _presencePenaltyController,
+      _formatOptional(widget.profile.presencePenalty),
+    );
+    _syncController(_seedController, _formatOptional(widget.profile.seed));
   }
 
   @override
@@ -229,6 +260,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _apiKeyController.dispose();
     _baseUrlController.dispose();
     _modelController.dispose();
+    _topPController.dispose();
+    _topKController.dispose();
+    _frequencyPenaltyController.dispose();
+    _presencePenaltyController.dispose();
+    _seedController.dispose();
     super.dispose();
   }
 
@@ -251,6 +287,16 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     final responseTokens = ApiDiagnosticsService.fallbackResponseTokens(
       profile.providerType,
     );
+    final supportsTopK =
+        profile.providerType == LlmProviderType.anthropic ||
+        profile.providerType == LlmProviderType.gemini;
+    final supportsOpenAiSampler = switch (profile.providerType) {
+      LlmProviderType.openai ||
+      LlmProviderType.mimo ||
+      LlmProviderType.tokenPlan ||
+      LlmProviderType.deepseek => true,
+      LlmProviderType.anthropic || LlmProviderType.gemini => false,
+    };
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -372,6 +418,97 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                     );
                   }).toList(),
             ),
+            const SizedBox(height: 16),
+            Text(
+              loc.get('generationControls'),
+              style: theme.textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('top_p_${profile.id}'),
+                    controller: _topPController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: loc.get('topP'),
+                      hintText: loc.get('providerDefault'),
+                    ),
+                    onChanged: (_) => widget.onSaveProvider(_currentProfile()),
+                  ),
+                ),
+                if (supportsTopK) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      key: ValueKey('top_k_${profile.id}'),
+                      controller: _topKController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: loc.get('topK'),
+                        hintText: loc.get('providerDefault'),
+                      ),
+                      onChanged: (_) =>
+                          widget.onSaveProvider(_currentProfile()),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (supportsOpenAiSampler) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      key: ValueKey('frequency_penalty_${profile.id}'),
+                      controller: _frequencyPenaltyController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: loc.get('frequencyPenalty'),
+                        hintText: loc.get('providerDefault'),
+                      ),
+                      onChanged: (_) =>
+                          widget.onSaveProvider(_currentProfile()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      key: ValueKey('presence_penalty_${profile.id}'),
+                      controller: _presencePenaltyController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: loc.get('presencePenalty'),
+                        hintText: loc.get('providerDefault'),
+                      ),
+                      onChanged: (_) =>
+                          widget.onSaveProvider(_currentProfile()),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: ValueKey('seed_${profile.id}'),
+                controller: _seedController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: loc.get('seed'),
+                  hintText: loc.get('providerDefault'),
+                ),
+                onChanged: (_) => widget.onSaveProvider(_currentProfile()),
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -447,11 +584,21 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   }
 
   LlmProviderProfile _currentProfile() {
-    return widget.profile.copyWith(
+    return LlmProviderProfile(
+      id: widget.profile.id,
       name: _nameController.text,
+      providerType: widget.profile.providerType,
       apiKey: _apiKeyController.text,
       baseUrl: _baseUrlController.text,
       model: _modelController.text,
+      contextWindow: widget.profile.contextWindow,
+      maxTokens: widget.profile.maxTokens,
+      isBuiltIn: widget.profile.isBuiltIn,
+      topP: _parseNullableDouble(_topPController.text),
+      topK: _parseNullableInt(_topKController.text),
+      frequencyPenalty: _parseNullableDouble(_frequencyPenaltyController.text),
+      presencePenalty: _parseNullableDouble(_presencePenaltyController.text),
+      seed: _parseNullableInt(_seedController.text),
     );
   }
 
@@ -466,6 +613,20 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
     );
+  }
+
+  String _formatOptional(Object? value) => value?.toString() ?? '';
+
+  double? _parseNullableDouble(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return double.tryParse(trimmed);
+  }
+
+  int? _parseNullableInt(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return int.tryParse(trimmed);
   }
 
   String _formatLabel(BuildContext context, LlmProviderType type) {
