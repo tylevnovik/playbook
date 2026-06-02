@@ -117,3 +117,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add settings page actions for exporting and importing settings snapshots.
 - [x] Add focused snapshot tests and run verification.
 - [x] Commit this settings snapshot batch before continuing the roadmap.
+
+## Batch 15: Provider Model Catalog Cache
+
+- [x] Add model catalog entities and settings persistence keyed by provider profile.
+- [x] Parse discovered model metadata such as display name, context length, and pricing when providers return it.
+- [x] Cache successful model discovery results and include them in settings snapshots/backups.
+- [x] Show cached model metadata in the provider settings UI with apply-model actions.
+- [x] Add focused model catalog tests and run verification.
+- [x] Commit this provider model catalog batch before continuing the roadmap.
