@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/localization/app_localizations.dart';
 import '../../../../domain/entities/world_book.dart';
 
 class EntryCard extends StatelessWidget {
@@ -18,6 +20,15 @@ class EntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final loc = AppLocalizations.of(context)!;
+    final primaryKeywords = _readStringList(entry.metadata['primary_keywords']);
+    final secondaryKeywords = _readStringList(
+      entry.metadata['secondary_keywords'],
+    );
+    final displayedKeywords = primaryKeywords.isEmpty
+        ? _withoutSecondaryKeywords(entry.keywords, secondaryKeywords)
+        : primaryKeywords;
+    final advancedLabels = _advancedLabels(loc);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -69,7 +80,7 @@ class EntryCard extends StatelessWidget {
             Wrap(
               spacing: 4,
               runSpacing: 4,
-              children: entry.keywords
+              children: displayedKeywords
                   .map(
                     (k) => Container(
                       padding: const EdgeInsets.symmetric(
@@ -87,6 +98,39 @@ class EntryCard extends StatelessWidget {
                   )
                   .toList(),
             ),
+            if (secondaryKeywords.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: secondaryKeywords
+                    .map(
+                      (keyword) => _ChipLabel(
+                        label: keyword,
+                        backgroundColor: theme.colorScheme.tertiaryContainer,
+                        foregroundColor: theme.colorScheme.onTertiaryContainer,
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+            if (advancedLabels.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: advancedLabels
+                    .map(
+                      (label) => _ChipLabel(
+                        label: label,
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
+                        foregroundColor: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
           ],
         ),
         children: [
@@ -124,6 +168,106 @@ class EntryCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  List<String> _advancedLabels(AppLocalizations loc) {
+    final labels = <String>[];
+    if (_readBool(entry.metadata['constant']) == true) {
+      labels.add(loc.get('constantEntry'));
+    }
+    if (_readBool(entry.metadata['selective']) == true) {
+      labels.add(loc.get('selectiveEntry'));
+    }
+    if (_readBool(entry.metadata['case_sensitive']) == true) {
+      labels.add(loc.get('caseSensitiveMatch'));
+    }
+    if (_readBool(entry.metadata['match_whole_words']) == true) {
+      labels.add(loc.get('wholeWordMatch'));
+    }
+    if (_readBool(entry.metadata['use_probability']) == true) {
+      final probability = _readInt(entry.metadata['probability'], 100);
+      labels.add(
+        loc
+            .get('triggerProbabilityValue')
+            .replaceAll('{value}', probability.toString()),
+      );
+    }
+    return labels;
+  }
+
+  List<String> _withoutSecondaryKeywords(
+    List<String> keywords,
+    List<String> secondaryKeywords,
+  ) {
+    final secondarySet = secondaryKeywords
+        .map((keyword) => keyword.toLowerCase())
+        .toSet();
+    return keywords
+        .where((keyword) => !secondarySet.contains(keyword.toLowerCase()))
+        .toList();
+  }
+
+  List<String> _readStringList(Object? value) {
+    if (value is List) {
+      return value
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+    if (value is String && value.trim().isNotEmpty) {
+      return value
+          .split(',')
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+    return const [];
+  }
+
+  bool? _readBool(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final normalized = value.toLowerCase().trim();
+      if (['true', '1', 'yes', 'on'].contains(normalized)) return true;
+      if (['false', '0', 'no', 'off'].contains(normalized)) return false;
+    }
+    return null;
+  }
+
+  int _readInt(Object? value, int fallback) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? fallback;
+    return fallback;
+  }
+}
+
+class _ChipLabel extends StatelessWidget {
+  final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+
+  const _ChipLabel({
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(color: foregroundColor),
       ),
     );
   }

@@ -31,3 +31,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Preserve and export SillyTavern trigger controls in world-book metadata.
 - [x] Add focused DAO/repository tests for advanced world-book triggers.
 - [x] Run focused verification and commit this engine batch before exposing UI controls.
+
+## Batch 4: World Book Advanced Trigger UI
+
+- [x] Add world-book entry form controls for primary/secondary keywords and trigger logic.
+- [x] Add controls for constant/selective, case-sensitive, whole-word, probability, depth, delay, cooldown, and sticky metadata.
+- [x] Preserve imported raw SillyTavern metadata while saving user-edited trigger fields.
+- [x] Add localized labels and a compact advanced trigger summary on entry cards.
+- [ ] Run UI/data verification and commit this UI batch before continuing the roadmap.

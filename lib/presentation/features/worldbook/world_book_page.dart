@@ -32,6 +32,20 @@ class _WorldBookPageState extends State<WorldBookPage> {
   final _entryContentController = TextEditingController();
   final _entryCategoryController = TextEditingController();
   final _entryPriorityController = TextEditingController();
+  final _entrySecondaryKeywordsController = TextEditingController();
+  final _entryProbabilityController = TextEditingController();
+  final _entryScanDepthController = TextEditingController();
+  final _entryDelayController = TextEditingController();
+  final _entryCooldownController = TextEditingController();
+  final _entryStickyController = TextEditingController();
+
+  bool _entryConstant = false;
+  bool _entrySelective = false;
+  bool _entryCaseSensitive = false;
+  bool _entryMatchWholeWords = false;
+  bool _entryUseProbability = false;
+  String _entryPrimaryLogic = 'any';
+  String _entrySecondaryLogic = 'any';
 
   bool _mobileShowEntries = false;
 
@@ -44,6 +58,12 @@ class _WorldBookPageState extends State<WorldBookPage> {
     _entryContentController.dispose();
     _entryCategoryController.dispose();
     _entryPriorityController.dispose();
+    _entrySecondaryKeywordsController.dispose();
+    _entryProbabilityController.dispose();
+    _entryScanDepthController.dispose();
+    _entryDelayController.dispose();
+    _entryCooldownController.dispose();
+    _entryStickyController.dispose();
     super.dispose();
   }
 
@@ -188,101 +208,496 @@ class _WorldBookPageState extends State<WorldBookPage> {
     WorldBookEntry? entry,
   }) {
     final loc = AppLocalizations.of(context)!;
-    if (entry != null) {
-      _entryNameController.text = entry.name;
-      _entryKeywordsController.text = entry.keywords.join(', ');
-      _entryContentController.text = entry.content;
-      _entryCategoryController.text = entry.category;
-      _entryPriorityController.text = entry.priority.toString();
-    } else {
-      _entryNameController.clear();
-      _entryKeywordsController.clear();
-      _entryContentController.clear();
-      _entryCategoryController.text = 'general';
-      _entryPriorityController.text = '0';
-    }
+    _loadEntryForm(entry);
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(entry == null ? loc.get('addEntry') : loc.get('editEntry')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _entryNameController,
-                decoration: InputDecoration(labelText: loc.get('requiredName')),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _entryKeywordsController,
-                decoration: InputDecoration(
-                  labelText: loc.get('keywords'),
-                  hintText: loc.get('keywordsHint'),
+      builder: (context) {
+        final theme = Theme.of(context);
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(
+              entry == null ? loc.get('addEntry') : loc.get('editEntry'),
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _entryNameController,
+                      decoration: InputDecoration(
+                        labelText: loc.get('requiredName'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _entryKeywordsController,
+                      decoration: InputDecoration(
+                        labelText: loc.get('primaryKeywords'),
+                        hintText: loc.get('keywordsHint'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _entrySecondaryKeywordsController,
+                      decoration: InputDecoration(
+                        labelText: loc.get('secondaryKeywords'),
+                        hintText: loc.get('secondaryKeywordsHint'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _entryContentController,
+                      maxLines: 5,
+                      decoration: InputDecoration(
+                        labelText: loc.get('content'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _entryCategoryController,
+                            decoration: InputDecoration(
+                              labelText: loc.get('category'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _entryPriorityController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: loc.get('priority'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 28),
+                    Text(
+                      loc.get('advancedTriggers'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _entryPrimaryLogic,
+                            decoration: InputDecoration(
+                              labelText: loc.get('primaryLogic'),
+                            ),
+                            items: _logicItems(loc),
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setDialogState(() {
+                                _entryPrimaryLogic = value;
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _entrySecondaryLogic,
+                            decoration: InputDecoration(
+                              labelText: loc.get('secondaryLogic'),
+                            ),
+                            items: _logicItems(loc),
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setDialogState(() {
+                                _entrySecondaryLogic = value;
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(loc.get('constantEntry')),
+                      value: _entryConstant,
+                      onChanged: (value) {
+                        setDialogState(() {
+                          _entryConstant = value;
+                        });
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(loc.get('selectiveEntry')),
+                      value: _entrySelective,
+                      onChanged: (value) {
+                        setDialogState(() {
+                          _entrySelective = value;
+                        });
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(loc.get('caseSensitiveMatch')),
+                      value: _entryCaseSensitive,
+                      onChanged: (value) {
+                        setDialogState(() {
+                          _entryCaseSensitive = value;
+                        });
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(loc.get('wholeWordMatch')),
+                      value: _entryMatchWholeWords,
+                      onChanged: (value) {
+                        setDialogState(() {
+                          _entryMatchWholeWords = value;
+                        });
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(loc.get('useProbability')),
+                      value: _entryUseProbability,
+                      onChanged: (value) {
+                        setDialogState(() {
+                          _entryUseProbability = value;
+                        });
+                      },
+                    ),
+                    if (_entryUseProbability) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _entryProbabilityController,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: loc.get('triggerProbability'),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _entryScanDepthController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: loc.get('scanDepth'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _entryStickyController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: loc.get('stickyTurns'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _entryDelayController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: loc.get('delayTurns'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _entryCooldownController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: loc.get('cooldownTurns'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _entryContentController,
-                maxLines: 5,
-                decoration: InputDecoration(labelText: loc.get('content')),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(loc.get('cancel')),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _entryCategoryController,
-                decoration: InputDecoration(labelText: loc.get('category')),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _entryPriorityController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: loc.get('priority')),
+              ElevatedButton(
+                onPressed: () {
+                  final name = _entryNameController.text.trim();
+                  final content = _entryContentController.text.trim();
+                  final primaryKeywords = _parseKeywords(
+                    _entryKeywordsController.text,
+                  );
+                  final secondaryKeywords = _parseKeywords(
+                    _entrySecondaryKeywordsController.text,
+                  );
+                  final keywords = _mergeKeywords(
+                    primaryKeywords,
+                    secondaryKeywords,
+                  );
+
+                  if (name.isNotEmpty &&
+                      content.isNotEmpty &&
+                      (keywords.isNotEmpty || _entryConstant)) {
+                    final newEntry = WorldBookEntry(
+                      id: entry?.id ?? '',
+                      worldBookId: worldBookId,
+                      name: name,
+                      keywords: keywords.isEmpty ? ['always'] : keywords,
+                      content: content,
+                      category: _entryCategoryController.text.trim().isEmpty
+                          ? 'general'
+                          : _entryCategoryController.text.trim(),
+                      priority:
+                          int.tryParse(_entryPriorityController.text) ?? 0,
+                      enabled: entry?.enabled ?? true,
+                      metadata: _buildEntryMetadata(
+                        entry?.metadata ?? const {},
+                        primaryKeywords,
+                        secondaryKeywords,
+                      ),
+                      createdAt: entry?.createdAt ?? DateTime.now(),
+                      updatedAt: DateTime.now(),
+                    );
+                    bloc.add(SaveEntryEvent(newEntry));
+                    Navigator.pop(context);
+                  }
+                },
+                child: Text(loc.get('save')),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(loc.get('cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final name = _entryNameController.text.trim();
-              final content = _entryContentController.text.trim();
-              final keywords = _entryKeywordsController.text
-                  .split(',')
-                  .map((k) => k.trim())
-                  .where((k) => k.isNotEmpty)
-                  .toList();
-
-              if (name.isNotEmpty &&
-                  content.isNotEmpty &&
-                  keywords.isNotEmpty) {
-                final newEntry = WorldBookEntry(
-                  id: entry?.id ?? '',
-                  worldBookId: worldBookId,
-                  name: name,
-                  keywords: keywords,
-                  content: content,
-                  category: _entryCategoryController.text.trim().isEmpty
-                      ? 'general'
-                      : _entryCategoryController.text.trim(),
-                  priority: int.tryParse(_entryPriorityController.text) ?? 0,
-                  enabled: entry?.enabled ?? true,
-                  createdAt: entry?.createdAt ?? DateTime.now(),
-                  updatedAt: DateTime.now(),
-                );
-                bloc.add(SaveEntryEvent(newEntry));
-                Navigator.pop(context);
-              }
-            },
-            child: Text(loc.get('save')),
-          ),
-        ],
-      ),
+        );
+      },
     );
+  }
+
+  void _loadEntryForm(WorldBookEntry? entry) {
+    if (entry != null) {
+      final secondaryKeywords = _readStringList(
+        entry.metadata['secondary_keywords'],
+      );
+      final primaryKeywords = _readStringList(
+        entry.metadata['primary_keywords'],
+      );
+
+      _entryNameController.text = entry.name;
+      _entryKeywordsController.text =
+          (primaryKeywords.isEmpty ? entry.keywords : primaryKeywords).join(
+            ', ',
+          );
+      _entrySecondaryKeywordsController.text = secondaryKeywords.join(', ');
+      _entryContentController.text = entry.content;
+      _entryCategoryController.text = entry.category;
+      _entryPriorityController.text = entry.priority.toString();
+      _entryConstant =
+          _readBool(entry.metadata['constant']) ??
+          _hasAlwaysKeyword(entry.keywords);
+      _entrySelective =
+          _readBool(entry.metadata['selective']) ??
+          secondaryKeywords.isNotEmpty;
+      _entryCaseSensitive =
+          _readBool(entry.metadata['case_sensitive']) ?? false;
+      _entryMatchWholeWords =
+          _readBool(entry.metadata['match_whole_words']) ?? false;
+      _entryUseProbability =
+          _readBool(entry.metadata['use_probability']) ?? false;
+      _entryPrimaryLogic = _readLogic(entry.metadata['primary_logic']);
+      _entrySecondaryLogic = _readLogic(entry.metadata['secondary_logic']);
+      _entryProbabilityController.text = _readInt(
+        entry.metadata['probability'],
+        fallback: 100,
+      ).toString();
+      _entryScanDepthController.text = _readInt(
+        entry.metadata['scan_depth'],
+        fallback: 4,
+      ).toString();
+      _entryDelayController.text = _readInt(
+        entry.metadata['delay'],
+        fallback: 0,
+      ).toString();
+      _entryCooldownController.text = _readInt(
+        entry.metadata['cooldown'],
+        fallback: 0,
+      ).toString();
+      _entryStickyController.text = _readInt(
+        entry.metadata['sticky'],
+        fallback: 0,
+      ).toString();
+    } else {
+      _entryNameController.clear();
+      _entryKeywordsController.clear();
+      _entrySecondaryKeywordsController.clear();
+      _entryContentController.clear();
+      _entryCategoryController.text = 'general';
+      _entryPriorityController.text = '0';
+      _entryConstant = false;
+      _entrySelective = false;
+      _entryCaseSensitive = false;
+      _entryMatchWholeWords = false;
+      _entryUseProbability = false;
+      _entryPrimaryLogic = 'any';
+      _entrySecondaryLogic = 'any';
+      _entryProbabilityController.text = '100';
+      _entryScanDepthController.text = '4';
+      _entryDelayController.text = '0';
+      _entryCooldownController.text = '0';
+      _entryStickyController.text = '0';
+    }
+  }
+
+  List<DropdownMenuItem<String>> _logicItems(AppLocalizations loc) {
+    return [
+      DropdownMenuItem(value: 'any', child: Text(loc.get('logicAny'))),
+      DropdownMenuItem(value: 'all', child: Text(loc.get('logicAll'))),
+    ];
+  }
+
+  List<String> _parseKeywords(String value) {
+    return value
+        .split(',')
+        .map((keyword) => keyword.trim())
+        .where((keyword) => keyword.isNotEmpty)
+        .toList();
+  }
+
+  List<String> _mergeKeywords(
+    List<String> primaryKeywords,
+    List<String> secondaryKeywords,
+  ) {
+    final seen = <String>{};
+    final merged = <String>[];
+    for (final keyword in [...primaryKeywords, ...secondaryKeywords]) {
+      final key = keyword.toLowerCase();
+      if (seen.add(key)) merged.add(keyword);
+    }
+    return merged;
+  }
+
+  Map<String, dynamic> _buildEntryMetadata(
+    Map<String, dynamic> existing,
+    List<String> primaryKeywords,
+    List<String> secondaryKeywords,
+  ) {
+    final metadata = Map<String, dynamic>.from(existing);
+    metadata['primary_keywords'] = primaryKeywords;
+    metadata['secondary_keywords'] = secondaryKeywords;
+    metadata['constant'] = _entryConstant;
+    metadata['selective'] = _entrySelective;
+    metadata['primary_logic'] = _entryPrimaryLogic;
+    metadata['secondary_logic'] = _entrySecondaryLogic;
+    metadata['case_sensitive'] = _entryCaseSensitive;
+    metadata['match_whole_words'] = _entryMatchWholeWords;
+    metadata['use_probability'] = _entryUseProbability;
+    metadata['probability'] = _readBoundedInt(
+      _entryProbabilityController.text,
+      fallback: 100,
+      min: 0,
+      max: 100,
+    );
+    metadata['scan_depth'] = _readBoundedInt(
+      _entryScanDepthController.text,
+      fallback: 4,
+      min: 0,
+      max: 200,
+    );
+    metadata['delay'] = _readBoundedInt(
+      _entryDelayController.text,
+      fallback: 0,
+      min: 0,
+      max: 200,
+    );
+    metadata['cooldown'] = _readBoundedInt(
+      _entryCooldownController.text,
+      fallback: 0,
+      min: 0,
+      max: 200,
+    );
+    metadata['sticky'] = _readBoundedInt(
+      _entryStickyController.text,
+      fallback: 0,
+      min: 0,
+      max: 200,
+    );
+    return metadata;
+  }
+
+  List<String> _readStringList(Object? value) {
+    if (value is List) {
+      return value
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+    if (value is String && value.trim().isNotEmpty) {
+      return _parseKeywords(value);
+    }
+    return const [];
+  }
+
+  bool? _readBool(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final normalized = value.toLowerCase().trim();
+      if (['true', '1', 'yes', 'on'].contains(normalized)) return true;
+      if (['false', '0', 'no', 'off'].contains(normalized)) return false;
+    }
+    return null;
+  }
+
+  int _readInt(Object? value, {required int fallback}) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? fallback;
+    return fallback;
+  }
+
+  int _readBoundedInt(
+    String value, {
+    required int fallback,
+    required int min,
+    required int max,
+  }) {
+    return (int.tryParse(value.trim()) ?? fallback).clamp(min, max).toInt();
+  }
+
+  String _readLogic(Object? value) {
+    if (value is num) return value == 1 ? 'all' : 'any';
+    if (value is String) {
+      final normalized = value.toLowerCase().trim();
+      if (normalized.contains('all') || normalized == 'and') return 'all';
+    }
+    return 'any';
+  }
+
+  bool _hasAlwaysKeyword(List<String> keywords) {
+    return keywords.any((keyword) {
+      final normalized = keyword.toLowerCase().trim();
+      return normalized == '*' ||
+          normalized == 'always' ||
+          normalized == 'always-on' ||
+          normalized == 'always_on';
+    });
   }
 
   @override
