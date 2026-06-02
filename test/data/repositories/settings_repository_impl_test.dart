@@ -151,6 +151,7 @@ void main() {
       presencePenalty: -0.1,
       repetitionPenalty: 1.12,
       seed: 1234,
+      logitBias: {'123': -5.0, '456': 2.0},
     );
 
     await repository.saveProviderProfiles(const [profile]);
@@ -164,8 +165,10 @@ void main() {
 
     expect(restored.minP, 0.05);
     expect(restored.repetitionPenalty, 1.12);
+    expect(restored.logitBias, {'123': -5.0, '456': 2.0});
     expect(restored.toConfig().minP, 0.05);
     expect(restored.toConfig().repetitionPenalty, 1.12);
+    expect(restored.toConfig().logitBias, {'123': -5.0, '456': 2.0});
     expect(
       prefs.getString(AppConstants.keyProviderProfiles),
       contains('repetition_penalty'),

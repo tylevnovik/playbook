@@ -20,6 +20,7 @@ class LlmConfig extends Equatable {
   final double? presencePenalty;
   final double? repetitionPenalty;
   final int? seed;
+  final Map<String, double> logitBias;
 
   const LlmConfig({
     this.providerId,
@@ -39,6 +40,7 @@ class LlmConfig extends Equatable {
     this.presencePenalty,
     this.repetitionPenalty,
     this.seed,
+    this.logitBias = const {},
   });
 
   LlmConfig copyWith({
@@ -59,6 +61,7 @@ class LlmConfig extends Equatable {
     double? presencePenalty,
     double? repetitionPenalty,
     int? seed,
+    Map<String, double>? logitBias,
   }) {
     return LlmConfig(
       providerId: providerId ?? this.providerId,
@@ -78,6 +81,7 @@ class LlmConfig extends Equatable {
       presencePenalty: presencePenalty ?? this.presencePenalty,
       repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
       seed: seed ?? this.seed,
+      logitBias: logitBias ?? this.logitBias,
     );
   }
 
@@ -100,6 +104,7 @@ class LlmConfig extends Equatable {
     presencePenalty,
     repetitionPenalty,
     seed,
+    logitBias,
   ];
 }
 
@@ -120,6 +125,7 @@ class LlmProviderProfile extends Equatable {
   final double? presencePenalty;
   final double? repetitionPenalty;
   final int? seed;
+  final Map<String, double> logitBias;
 
   const LlmProviderProfile({
     required this.id,
@@ -138,6 +144,7 @@ class LlmProviderProfile extends Equatable {
     this.presencePenalty,
     this.repetitionPenalty,
     this.seed,
+    this.logitBias = const {},
   });
 
   LlmConfig toConfig() {
@@ -157,6 +164,7 @@ class LlmProviderProfile extends Equatable {
       presencePenalty: presencePenalty,
       repetitionPenalty: repetitionPenalty,
       seed: seed,
+      logitBias: logitBias,
     );
   }
 
@@ -177,6 +185,7 @@ class LlmProviderProfile extends Equatable {
     double? presencePenalty,
     double? repetitionPenalty,
     int? seed,
+    Map<String, double>? logitBias,
   }) {
     return LlmProviderProfile(
       id: id ?? this.id,
@@ -195,6 +204,7 @@ class LlmProviderProfile extends Equatable {
       presencePenalty: presencePenalty ?? this.presencePenalty,
       repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
       seed: seed ?? this.seed,
+      logitBias: logitBias ?? this.logitBias,
     );
   }
 
@@ -216,6 +226,7 @@ class LlmProviderProfile extends Equatable {
       'presence_penalty': presencePenalty,
       'repetition_penalty': repetitionPenalty,
       'seed': seed,
+      'logit_bias': logitBias,
     };
   }
 
@@ -243,6 +254,7 @@ class LlmProviderProfile extends Equatable {
       presencePenalty: _readDouble(json['presence_penalty']),
       repetitionPenalty: _readDouble(json['repetition_penalty']),
       seed: _readInt(json['seed']),
+      logitBias: _readLogitBias(json['logit_bias']),
     );
   }
 
@@ -264,6 +276,7 @@ class LlmProviderProfile extends Equatable {
     presencePenalty,
     repetitionPenalty,
     seed,
+    logitBias,
   ];
 }
 
@@ -279,4 +292,13 @@ int? _readInt(Object? value) {
   if (value is num) return value.toInt();
   if (value is String) return int.tryParse(value);
   return null;
+}
+
+Map<String, double> _readLogitBias(Object? value) {
+  if (value is! Map) return const {};
+  return {
+    for (final entry in value.entries)
+      if (_readDouble(entry.value) != null)
+        entry.key.toString(): _readDouble(entry.value)!,
+  };
 }

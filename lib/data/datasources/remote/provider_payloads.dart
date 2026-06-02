@@ -21,6 +21,7 @@ Map<String, dynamic> buildOpenAiChatRequest({
     if (config.repetitionPenalty != null)
       'repetition_penalty': config.repetitionPenalty,
     if (config.seed != null) 'seed': config.seed,
+    if (config.logitBias.isNotEmpty) 'logit_bias': config.logitBias,
     if (config.stopStrings.isNotEmpty) 'stop': config.stopStrings,
     if (stream) 'stream': true,
   };

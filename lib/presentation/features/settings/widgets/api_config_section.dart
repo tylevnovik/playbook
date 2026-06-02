@@ -218,6 +218,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   late final TextEditingController _presencePenaltyController;
   late final TextEditingController _repetitionPenaltyController;
   late final TextEditingController _seedController;
+  late final TextEditingController _logitBiasController;
 
   @override
   void initState() {
@@ -247,6 +248,9 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _seedController = TextEditingController(
       text: _formatOptional(widget.profile.seed),
     );
+    _logitBiasController = TextEditingController(
+      text: _formatLogitBias(widget.profile.logitBias),
+    );
   }
 
   @override
@@ -272,6 +276,10 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       _formatOptional(widget.profile.repetitionPenalty),
     );
     _syncController(_seedController, _formatOptional(widget.profile.seed));
+    _syncController(
+      _logitBiasController,
+      _formatLogitBias(widget.profile.logitBias),
+    );
   }
 
   @override
@@ -287,6 +295,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _presencePenaltyController.dispose();
     _repetitionPenaltyController.dispose();
     _seedController.dispose();
+    _logitBiasController.dispose();
     super.dispose();
   }
 
@@ -571,6 +580,18 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                 ),
                 onChanged: (_) => widget.onSaveProvider(_currentProfile()),
               ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: ValueKey('logit_bias_${profile.id}'),
+                controller: _logitBiasController,
+                minLines: 2,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: loc.get('logitBias'),
+                  hintText: loc.get('logitBiasHint'),
+                ),
+                onChanged: (_) => widget.onSaveProvider(_currentProfile()),
+              ),
             ],
             const SizedBox(height: 12),
             Wrap(
@@ -706,6 +727,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
         _repetitionPenaltyController.text,
       ),
       seed: _parseNullableInt(_seedController.text),
+      logitBias: _parseLogitBias(_logitBiasController.text),
     );
   }
 
@@ -734,6 +756,12 @@ class _ProviderEditorState extends State<_ProviderEditor> {
 
   String _formatOptional(Object? value) => value?.toString() ?? '';
 
+  String _formatLogitBias(Map<String, double> value) {
+    final entries = value.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return entries.map((entry) => '${entry.key}=${entry.value}').join('\n');
+  }
+
   double? _parseNullableDouble(String value) {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return null;
@@ -744,6 +772,22 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return null;
     return int.tryParse(trimmed);
+  }
+
+  Map<String, double> _parseLogitBias(String value) {
+    final result = <String, double>{};
+    for (final line in value.split(RegExp(r'\r?\n'))) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty) continue;
+      final separator = trimmed.contains('=') ? '=' : ':';
+      final parts = trimmed.split(separator);
+      if (parts.length < 2) continue;
+      final token = parts.first.trim();
+      final bias = double.tryParse(parts.sublist(1).join(separator).trim());
+      if (token.isEmpty || bias == null) continue;
+      result[token] = bias;
+    }
+    return result;
   }
 
   String _formatLabel(BuildContext context, LlmProviderType type) {
