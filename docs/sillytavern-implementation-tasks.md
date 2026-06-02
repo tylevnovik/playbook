@@ -30,4 +30,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add case-sensitive, whole-word, constant/selective, and probability-aware entry matching.
 - [x] Preserve and export SillyTavern trigger controls in world-book metadata.
 - [x] Add focused DAO/repository tests for advanced world-book triggers.
-- [ ] Run focused verification and commit this engine batch before exposing UI controls.
+- [x] Run focused verification and commit this engine batch before exposing UI controls.
