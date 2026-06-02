@@ -126,3 +126,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Show cached model metadata in the provider settings UI with apply-model actions.
 - [x] Add focused model catalog tests and run verification.
 - [x] Commit this provider model catalog batch before continuing the roadmap.
+
+## Batch 16: SillyTavern Group File Compatibility
+
+- [x] Export multi-character chats as SillyTavern group JSON metadata with Playbook ids preserved.
+- [x] Import SillyTavern group JSON into a Playbook chat with member and world-book metadata restored when available.
+- [x] Add a chat export menu action for SillyTavern group JSON.
+- [x] Add focused group file tests and run verification.
+- [x] Commit this group compatibility batch before continuing the roadmap.
