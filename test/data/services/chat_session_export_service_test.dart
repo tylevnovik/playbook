@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:playbook/data/services/chat_session_export_service.dart';
 import 'package:playbook/domain/entities/chat.dart';
+import 'package:playbook/domain/entities/group_chat_control.dart';
 import 'package:playbook/domain/entities/message.dart';
 import 'package:playbook/domain/repositories/chat_repository.dart';
 
@@ -145,6 +146,48 @@ void main() {
       expect(lines[2]['swipe_id'], 0);
     },
   );
+
+  test('exports SillyTavern group JSON with playbook metadata', () async {
+    final groupChat = Chat(
+      id: 'group-chat',
+      characterIds: const ['char1', 'char2'],
+      worldBookIds: const ['wb1'],
+      title: 'Harbor Crew',
+      summary: 'A party at the harbor.',
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    when(
+      () => repository.getChat('group-chat'),
+    ).thenAnswer((_) async => Right(groupChat));
+
+    final exported =
+        jsonDecode(
+              await service.exportSillyTavernGroup(
+                'group-chat',
+                speakerNames: const {'char1': 'Mira', 'char2': 'Noel'},
+                groupChatControl: const GroupChatControl(
+                  activationMode: GroupChatActivationMode.list,
+                  disabledCharacterIds: {'char2'},
+                ),
+              ),
+            )
+            as Map<String, dynamic>;
+
+    expect(exported['name'], 'Harbor Crew');
+    expect(exported['members'], ['char1', 'char2']);
+    expect(exported['disabled_members'], ['char2']);
+    expect(exported['activation_strategy'], 1);
+    expect(exported['chat_id'], 'group-chat');
+    expect(exported['playbook']['type'], 'playbook_sillytavern_group');
+    expect(exported['playbook']['world_book_ids'], ['wb1']);
+    expect(exported['playbook']['member_names']['char1'], 'Mira');
+    expect(
+      exported['playbook']['group_chat_control']['activation_mode'],
+      'list',
+    );
+  });
 
   test('imports chat sessions with remapped message parent ids', () async {
     final importedChat = Chat(
@@ -288,4 +331,57 @@ void main() {
       ).called(1);
     },
   );
+
+  test('imports SillyTavern group JSON into a playbook chat', () async {
+    final importedChat = Chat(
+      id: 'imported-group',
+      characterIds: const ['char1', 'char2'],
+      worldBookIds: const ['wb1'],
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    when(
+      () => repository.createChat(
+        characterIds: const ['char1', 'char2'],
+        worldBookIds: const ['wb1'],
+      ),
+    ).thenAnswer((_) async => Right(importedChat));
+    when(
+      () => repository.updateChat(any()),
+    ).thenAnswer((_) async => const Right(null));
+
+    final importedId = await service.importChat(
+      jsonEncode({
+        'id': 'st-group',
+        'name': 'ST Harbor Crew',
+        'members': ['avatar-a.png', 'avatar-b.png'],
+        'disabled_members': ['avatar-b.png'],
+        'chat_id': 'chat-a',
+        'chats': ['chat-a'],
+        'activation_strategy': 1,
+        'playbook': {
+          'title': 'Harbor Crew',
+          'summary': 'Restored from Playbook metadata.',
+          'character_ids': ['char1', 'char2'],
+          'world_book_ids': ['wb1'],
+        },
+      }),
+    );
+
+    expect(importedId, 'imported-group');
+    verify(
+      () => repository.updateChat(
+        any(
+          that: isA<Chat>()
+              .having((chat) => chat.title, 'title', 'Harbor Crew')
+              .having(
+                (chat) => chat.summary,
+                'summary',
+                'Restored from Playbook metadata.',
+              ),
+        ),
+      ),
+    ).called(1);
+  });
 }

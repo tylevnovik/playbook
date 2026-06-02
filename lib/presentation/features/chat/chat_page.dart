@@ -30,7 +30,7 @@ import 'widgets/chat_bubble.dart';
 import 'widgets/chat_input.dart';
 import 'widgets/chat_drawer.dart';
 
-enum _ChatExportFormat { playbookJson, sillyTavernJsonl }
+enum _ChatExportFormat { playbookJson, sillyTavernJsonl, sillyTavernGroup }
 
 class ChatPage extends StatefulWidget {
   final String chatId;
@@ -121,19 +121,29 @@ class _ChatPageState extends State<ChatPage> {
             userName: state.username,
             speakerNames: _speakerNamesForExport(state),
           ),
+        _ChatExportFormat.sillyTavernGroup =>
+          await service.exportSillyTavernGroup(
+            state.chat.id,
+            speakerNames: _speakerNamesForExport(state),
+            groupChatControl: _currentGroupChatControl(),
+          ),
       };
       final fileName = switch (format) {
         _ChatExportFormat.playbookJson =>
           'playbook_chat_${safeTitle}_$timestamp.json',
         _ChatExportFormat.sillyTavernJsonl =>
           'sillytavern_chat_${safeTitle}_$timestamp.jsonl',
+        _ChatExportFormat.sillyTavernGroup =>
+          'sillytavern_group_${safeTitle}_$timestamp.json',
       };
       await saveFileContent(
         content,
         fileName,
-        mimeType: format == _ChatExportFormat.sillyTavernJsonl
-            ? 'application/x-jsonlines'
-            : 'application/json',
+        mimeType: switch (format) {
+          _ChatExportFormat.sillyTavernJsonl => 'application/x-jsonlines',
+          _ChatExportFormat.playbookJson ||
+          _ChatExportFormat.sillyTavernGroup => 'application/json',
+        },
       );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -171,6 +181,10 @@ class _ChatPageState extends State<ChatPage> {
         PopupMenuItem(
           value: _ChatExportFormat.sillyTavernJsonl,
           child: Text(loc.get('exportSillyTavernJsonl')),
+        ),
+        PopupMenuItem(
+          value: _ChatExportFormat.sillyTavernGroup,
+          child: Text(loc.get('exportSillyTavernGroup')),
         ),
       ],
     );

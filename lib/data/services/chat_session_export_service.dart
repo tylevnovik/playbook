@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../domain/entities/group_chat_control.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/repositories/chat_repository.dart';
 
@@ -88,6 +89,58 @@ class ChatSessionExportService {
     return records.map(jsonEncode).join('\n');
   }
 
+  Future<String> exportSillyTavernGroup(
+    String chatId, {
+    Map<String, String> speakerNames = const {},
+    GroupChatControl groupChatControl = const GroupChatControl(),
+  }) async {
+    final chatResult = await _chatRepository.getChat(chatId);
+    final chat = chatResult.getOrElse(
+      () => throw const FormatException('Chat not found'),
+    );
+    final groupName = chat.title?.trim().isNotEmpty == true
+        ? chat.title!.trim()
+        : _groupNameFromMembers(chat.characterIds, speakerNames);
+
+    final payload = {
+      'id': chat.id,
+      'name': groupName,
+      'members': chat.characterIds,
+      'disabled_members': groupChatControl.disabledCharacterIds.toList(),
+      'chat_id': chat.id,
+      'chats': [chat.id],
+      'activation_strategy': _sillyTavernActivationStrategy(
+        groupChatControl.activationMode,
+      ),
+      'generation_mode': 0,
+      'allow_self_responses': false,
+      'auto_mode_delay': 5,
+      'generation_mode_join_prefix': '',
+      'generation_mode_join_suffix': '',
+      'playbook': {
+        'type': 'playbook_sillytavern_group',
+        'version': 1,
+        'title': chat.title,
+        'summary': chat.summary,
+        'character_ids': chat.characterIds,
+        'world_book_ids': chat.worldBookIds,
+        'member_names': {
+          for (final id in chat.characterIds)
+            if (speakerNames[id]?.trim().isNotEmpty ?? false)
+              id: speakerNames[id]!.trim(),
+        },
+        'group_chat_control': {
+          'activation_mode': groupChatControl.activationMode.name,
+          'disabled_character_ids': groupChatControl.disabledCharacterIds
+              .toList(),
+        },
+        'exported_at': DateTime.now().toIso8601String(),
+      },
+    };
+
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
   Future<String> importChat(String jsonContent) async {
     final decoded = _decodeJsonOrJsonl(jsonContent);
     if (decoded is _SillyTavernJsonlPayload) {
@@ -97,6 +150,9 @@ class ChatSessionExportService {
       throw const FormatException('Chat session JSON must be an object');
     }
     final payload = Map<String, dynamic>.from(decoded);
+    if (_isSillyTavernGroupPayload(payload)) {
+      return _importSillyTavernGroupPayload(payload);
+    }
     if (payload['type'] != 'playbook_chat_session') {
       throw const FormatException('Unsupported chat session type');
     }
@@ -389,6 +445,51 @@ class ChatSessionExportService {
     return chat.id;
   }
 
+  Future<String> _importSillyTavernGroupPayload(
+    Map<String, dynamic> payload,
+  ) async {
+    final playbook = payload['playbook'] is Map
+        ? Map<String, dynamic>.from(payload['playbook'] as Map)
+        : const <String, dynamic>{};
+    final characterIds = _readStringList(playbook['character_ids']).isNotEmpty
+        ? _readStringList(playbook['character_ids'])
+        : _readStringList(payload['members']);
+    final worldBookIds = _readStringList(playbook['world_book_ids']);
+
+    final createResult = await _chatRepository.createChat(
+      characterIds: characterIds,
+      worldBookIds: worldBookIds,
+    );
+    final chat = createResult.getOrElse(
+      () => throw const FormatException('Unable to create imported group chat'),
+    );
+    final title =
+        _readString(playbook['title']) ??
+        _readString(payload['name']) ??
+        'SillyTavern Group';
+    final importedSummary =
+        _readString(playbook['summary']) ??
+        _readString(payload['scenario']) ??
+        'Imported from SillyTavern group JSON.';
+    await _chatRepository.updateChat(
+      chat.copyWith(
+        title: title,
+        summary: importedSummary,
+        updatedAt: DateTime.now(),
+      ),
+    );
+
+    return chat.id;
+  }
+
+  bool _isSillyTavernGroupPayload(Map<String, dynamic> payload) {
+    return payload['members'] is List &&
+        (payload.containsKey('chat_id') ||
+            payload.containsKey('chats') ||
+            payload.containsKey('disabled_members') ||
+            payload.containsKey('activation_strategy'));
+  }
+
   Map<String, dynamic> _readPlaybookExtra(Map<String, dynamic> record) {
     final extra = record['extra'];
     if (extra is! Map) return const {};
@@ -447,6 +548,26 @@ class ChatSessionExportService {
     if (senderId == null || !senderId.startsWith('st:')) return null;
     final name = senderId.substring(3).trim();
     return name.isEmpty ? null : name;
+  }
+
+  String _groupNameFromMembers(
+    List<String> characterIds,
+    Map<String, String> speakerNames,
+  ) {
+    final names = characterIds
+        .map((id) => speakerNames[id])
+        .whereType<String>()
+        .where((name) => name.trim().isNotEmpty)
+        .take(3)
+        .join(', ');
+    return names.isEmpty ? 'Playbook Group' : 'Group: $names';
+  }
+
+  int _sillyTavernActivationStrategy(GroupChatActivationMode mode) {
+    return switch (mode) {
+      GroupChatActivationMode.natural => 0,
+      GroupChatActivationMode.list || GroupChatActivationMode.order => 1,
+    };
   }
 
   List<String> _readStringList(Object? value) {
