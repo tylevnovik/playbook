@@ -54,4 +54,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add a direct generate-alternate control on assistant and DM messages.
 - [x] Add localized labels/tooltips for candidate picker and alternate generation.
 - [x] Run analyze and UI build verification for this chat UX batch.
-- [ ] Commit this branch UX batch before continuing the roadmap.
+- [x] Commit this branch UX batch before continuing the roadmap.
