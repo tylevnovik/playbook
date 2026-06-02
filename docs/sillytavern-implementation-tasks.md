@@ -192,3 +192,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add focused prompt tests for sticky=0 expiration behavior.
 - [x] Run focused tests, analyze, full tests, and debug builds for this batch.
 - [x] Commit this world-book sticky batch before continuing the roadmap.
+
+## Batch 24: World Book Delay and Cooldown
+
+- [x] Add delayed activation support for matched world-book entries.
+- [x] Add cooldown suppression after retained entries expire.
+- [x] Preserve immediate activation and no-cooldown defaults for existing entries.
+- [x] Add focused prompt tests for delay and cooldown behavior.
+- [x] Run focused tests, analyze, full tests, and debug builds for this batch.
+- [x] Commit this world-book delay/cooldown batch before continuing the roadmap.
