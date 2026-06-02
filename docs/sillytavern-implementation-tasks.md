@@ -175,3 +175,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add focused attachment conversion tests.
 - [x] Run focused tests, analyze, full tests, and debug builds for this batch.
 - [x] Commit this gallery attachment batch before continuing the roadmap.
+
+## Batch 22: World Book Scan Depth Matching
+
+- [x] Thread recent message chunks from prompt assembly into world-book matching.
+- [x] Respect per-entry scan_depth/depth metadata during keyword matching.
+- [x] Preserve legacy full-text matching when no scan chunks are provided.
+- [x] Add focused usecase and DAO tests for scan depth behavior.
+- [x] Run focused tests, analyze, full tests, and debug builds for this batch.
+- [x] Commit this world-book scan depth batch before continuing the roadmap.
