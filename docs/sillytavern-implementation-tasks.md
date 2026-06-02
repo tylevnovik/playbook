@@ -134,3 +134,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add a chat export menu action for SillyTavern group JSON.
 - [x] Add focused group file tests and run verification.
 - [x] Commit this group compatibility batch before continuing the roadmap.
+
+## Batch 17: Provider Advanced Sampler Controls
+
+- [x] Add min_p and repetition_penalty to LLM config/provider profiles with JSON persistence.
+- [x] Emit min_p and repetition_penalty for OpenAI-compatible provider payloads when configured.
+- [x] Expose min_p and repetition_penalty controls in provider settings.
+- [x] Add focused sampler persistence/payload tests and run verification.
+- [x] Commit this provider advanced sampler batch before continuing the roadmap.
