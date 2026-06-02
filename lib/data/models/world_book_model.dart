@@ -35,6 +35,7 @@ class WorldBookEntryModel {
       category: map['category'] as String? ?? 'general',
       priority: map['priority'] as int? ?? 0,
       enabled: (map['enabled'] as int? ?? 1) == 1,
+      metadata: _decodeMetadata(map['metadata'] as String?),
       createdAt: DateTime.parse(map['created_at'] as String),
       updatedAt: DateTime.parse(map['updated_at'] as String),
     );
@@ -50,6 +51,7 @@ class WorldBookEntryModel {
       'category': entry.category,
       'priority': entry.priority,
       'enabled': entry.enabled ? 1 : 0,
+      'metadata': jsonEncode(entry.metadata),
       'created_at': entry.createdAt.toIso8601String(),
       'updated_at': entry.updatedAt.toIso8601String(),
     };
@@ -72,5 +74,16 @@ class WorldBookEntryModel {
         .map((keyword) => keyword.trim())
         .where((keyword) => keyword.isNotEmpty)
         .toList();
+  }
+
+  static Map<String, dynamic> _decodeMetadata(String? encoded) {
+    if (encoded == null || encoded.trim().isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {}
+    return const {};
   }
 }

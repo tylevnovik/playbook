@@ -165,6 +165,7 @@ class DatabaseService {
         category TEXT DEFAULT 'general',
         priority INTEGER DEFAULT 0,
         enabled INTEGER DEFAULT 1,
+        metadata TEXT DEFAULT '{}',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (world_book_id) REFERENCES world_books(id) ON DELETE CASCADE
@@ -435,6 +436,20 @@ class DatabaseService {
       final hasTitle = tableInfo.any((column) => column['name'] == 'title');
       if (!hasTitle) {
         await db.execute('ALTER TABLE chats ADD COLUMN title TEXT');
+      }
+    }
+
+    if (oldVersion < 6) {
+      final tableInfo = await db.rawQuery(
+        'PRAGMA table_info(world_book_entries)',
+      );
+      final hasMetadata = tableInfo.any(
+        (column) => column['name'] == 'metadata',
+      );
+      if (!hasMetadata) {
+        await db.execute(
+          "ALTER TABLE world_book_entries ADD COLUMN metadata TEXT DEFAULT '{}'",
+        );
       }
     }
   }

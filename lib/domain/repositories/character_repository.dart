@@ -10,5 +10,6 @@ abstract class CharacterRepository {
   Future<Either<Failure, void>> deleteCharacter(String id);
   Future<Either<Failure, List<Character>>> searchCharacters(String query);
   Future<Either<Failure, void>> importCharacter(String jsonContent);
+  Future<Either<Failure, void>> importCharacterPng(List<int> pngBytes);
   Future<Either<Failure, String>> exportCharacter(String id);
 }

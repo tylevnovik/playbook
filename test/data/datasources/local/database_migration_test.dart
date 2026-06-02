@@ -36,5 +36,13 @@ void main() {
     expect(stateColumns, contains('category'));
     expect(stateColumns, contains('content'));
     expect(stateColumns, contains('is_active'));
+
+    final worldEntryInfo = await db.rawQuery(
+      'PRAGMA table_info(world_book_entries)',
+    );
+    final worldEntryColumns = worldEntryInfo
+        .map((c) => c['name'] as String)
+        .toList();
+    expect(worldEntryColumns, contains('metadata'));
   });
 }

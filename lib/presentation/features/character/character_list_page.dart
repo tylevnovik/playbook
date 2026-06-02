@@ -55,20 +55,27 @@ class _CharacterListPageState extends State<CharacterListPage> {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['json'],
+        allowedExtensions: ['json', 'png'],
       );
       if (result == null || result.files.isEmpty) return;
 
       final file = result.files.first;
-      final content = file.bytes != null
-          ? utf8.decode(file.bytes!)
-          : file.path != null
-          ? await File(file.path!).readAsString()
-          : throw Exception(loc.get('fileReadFailed'));
-
-      final importResult = await getIt<CharacterRepository>().importCharacter(
-        content,
-      );
+      final repository = getIt<CharacterRepository>();
+      final isPng = file.name.toLowerCase().endsWith('.png');
+      final importResult = isPng
+          ? await repository.importCharacterPng(
+              file.bytes ??
+                  (file.path != null
+                      ? await File(file.path!).readAsBytes()
+                      : throw Exception(loc.get('fileReadFailed'))),
+            )
+          : await repository.importCharacter(
+              file.bytes != null
+                  ? utf8.decode(file.bytes!)
+                  : file.path != null
+                  ? await File(file.path!).readAsString()
+                  : throw Exception(loc.get('fileReadFailed')),
+            );
       if (!mounted) return;
 
       importResult.fold(

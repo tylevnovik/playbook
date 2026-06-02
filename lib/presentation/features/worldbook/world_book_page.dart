@@ -498,6 +498,7 @@ class _WorldBookPageState extends State<WorldBookPage> {
                               category: entry.category,
                               priority: entry.priority,
                               enabled: val,
+                              metadata: entry.metadata,
                               createdAt: entry.createdAt,
                               updatedAt: DateTime.now(),
                             );
@@ -778,6 +779,7 @@ class _WorldBookPageState extends State<WorldBookPage> {
                                               category: entry.category,
                                               priority: entry.priority,
                                               enabled: val,
+                                              metadata: entry.metadata,
                                               createdAt: entry.createdAt,
                                               updatedAt: DateTime.now(),
                                             );

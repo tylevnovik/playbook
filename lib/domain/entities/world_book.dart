@@ -28,6 +28,7 @@ class WorldBookEntry extends Equatable {
   final String category;
   final int priority;
   final bool enabled;
+  final Map<String, dynamic> metadata;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -40,10 +41,11 @@ class WorldBookEntry extends Equatable {
     this.category = 'general',
     this.priority = 0,
     this.enabled = true,
+    this.metadata = const {},
     required this.createdAt,
     required this.updatedAt,
   });
 
   @override
-  List<Object?> get props => [id, worldBookId, name, keywords];
+  List<Object?> get props => [id, worldBookId, name, keywords, metadata];
 }

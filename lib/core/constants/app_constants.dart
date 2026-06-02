@@ -1,7 +1,7 @@
 class AppConstants {
   static const String appName = 'Playbook';
   static const String dbName = 'playbook.db';
-  static const int dbVersion = 5;
+  static const int dbVersion = 6;
 
   // Token limits (default, overridable per model)
   static const int defaultMaxContextTokens = 8000;
@@ -62,6 +62,8 @@ class AppConstants {
   static const String keyProviderProfiles = 'provider_profiles';
   static const String keyDefaultProviderProfileId =
       'default_provider_profile_id';
+  static const String keyPromptPresets = 'prompt_presets';
+  static const String keyDefaultPromptPresetId = 'default_prompt_preset_id';
   static const String keyOpenaiApiKey = 'openai_api_key';
   static const String keyOpenaiBaseUrl = 'openai_base_url';
   static const String keyOpenaiModel = 'openai_model';

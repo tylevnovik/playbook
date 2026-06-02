@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import '../../../core/error/failures.dart';
+import '../../../core/utils/avatar_storage.dart';
 import '../../../core/utils/id_generator.dart';
 import '../../../domain/entities/character.dart';
 import '../../../domain/repositories/character_repository.dart';
@@ -40,10 +41,11 @@ class CharacterRepositoryImpl implements CharacterRepository {
   ) async {
     try {
       final now = DateTime.now();
+      final avatarPath = await AvatarStorage.persist(character.avatarPath);
       final newChar = Character(
         id: character.id.isEmpty ? IdGenerator.generate() : character.id,
         name: character.name,
-        avatarPath: character.avatarPath,
+        avatarPath: avatarPath,
         description: character.description,
         greeting: character.greeting,
         exampleMessages: character.exampleMessages,
@@ -65,8 +67,10 @@ class CharacterRepositoryImpl implements CharacterRepository {
     Character character,
   ) async {
     try {
-      await _dao.update(character.id, CharacterModel.toMap(character));
-      return Right(character);
+      final avatarPath = await AvatarStorage.persist(character.avatarPath);
+      final updatedCharacter = character.copyWith(avatarPath: avatarPath);
+      await _dao.update(character.id, CharacterModel.toMap(updatedCharacter));
+      return Right(updatedCharacter);
     } catch (e) {
       return Left(DatabaseFailure(e.toString()));
     }
@@ -98,25 +102,21 @@ class CharacterRepositoryImpl implements CharacterRepository {
   Future<Either<Failure, void>> importCharacter(String jsonContent) async {
     try {
       final source = CharacterModel.fromJson(jsonContent);
-      final now = DateTime.now();
-      final character = Character(
-        id: IdGenerator.generate(),
-        name: source.name,
-        avatarPath: source.avatarPath,
-        description: source.description,
-        greeting: source.greeting,
-        exampleMessages: source.exampleMessages,
-        systemPrompt: source.systemPrompt,
-        tags: source.tags,
-        worldBookIds: source.worldBookIds,
-        createdAt: now,
-        updatedAt: now,
-        lastChattedAt: null,
-      );
-      await _dao.insert(CharacterModel.toMap(character));
+      await _insertImportedCharacter(source);
       return const Right(null);
     } catch (e) {
       return Left(ValidationFailure('Invalid character JSON: $e'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> importCharacterPng(List<int> pngBytes) async {
+    try {
+      final source = CharacterModel.fromPngBytes(pngBytes);
+      await _insertImportedCharacter(source);
+      return const Right(null);
+    } catch (e) {
+      return Left(ValidationFailure('Invalid character PNG: $e'));
     }
   }
 
@@ -132,5 +132,25 @@ class CharacterRepositoryImpl implements CharacterRepository {
     } catch (e) {
       return Left(DatabaseFailure(e.toString()));
     }
+  }
+
+  Future<void> _insertImportedCharacter(Character source) async {
+    final now = DateTime.now();
+    final avatarPath = await AvatarStorage.persist(source.avatarPath);
+    final character = Character(
+      id: IdGenerator.generate(),
+      name: source.name,
+      avatarPath: avatarPath,
+      description: source.description,
+      greeting: source.greeting,
+      exampleMessages: source.exampleMessages,
+      systemPrompt: source.systemPrompt,
+      tags: source.tags,
+      worldBookIds: source.worldBookIds,
+      createdAt: now,
+      updatedAt: now,
+      lastChattedAt: null,
+    );
+    await _dao.insert(CharacterModel.toMap(character));
   }
 }
