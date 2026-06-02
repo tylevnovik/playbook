@@ -7,12 +7,15 @@ import 'package:collection/collection.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/message.dart';
+import '../../../../domain/entities/persona.dart';
 import '../../../common/widgets/adaptive_image.dart';
 
 class ChatInput extends StatefulWidget {
   final Function(String, List<MessageAttachment>, String?) onSend;
   final bool isSending;
   final List<Character> allAvailableCharacters;
+  final List<UserPersona> personas;
+  final String defaultPersonaId;
   final String username;
 
   const ChatInput({
@@ -20,6 +23,8 @@ class ChatInput extends StatefulWidget {
     required this.onSend,
     this.isSending = false,
     this.allAvailableCharacters = const [],
+    this.personas = const [],
+    this.defaultPersonaId = UserPersona.defaultPersonaId,
     this.username = 'User',
   });
 
@@ -123,6 +128,18 @@ class _ChatInputState extends State<ChatInput> {
                         _searchQuery.toLowerCase(),
                       ) ||
                       c.description.toLowerCase().contains(
+                        _searchQuery.toLowerCase(),
+                      ),
+                )
+                .toList();
+            final filteredPersonas = widget.personas
+                .where((persona) => persona.id != widget.defaultPersonaId)
+                .where(
+                  (persona) =>
+                      persona.name.toLowerCase().contains(
+                        _searchQuery.toLowerCase(),
+                      ) ||
+                      persona.description.toLowerCase().contains(
                         _searchQuery.toLowerCase(),
                       ),
                 )
@@ -238,6 +255,39 @@ class _ChatInputState extends State<ChatInput> {
                               },
                               theme: theme,
                             ),
+                            if (filteredPersonas.isNotEmpty) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 8,
+                                ),
+                                child: Text(
+                                  loc.get('personaLibrary'),
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant
+                                        .withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ),
+                              ...filteredPersonas.map((persona) {
+                                final senderId = 'persona:${persona.id}';
+                                return _buildIdentityTile(
+                                  title: persona.name,
+                                  subtitle: persona.description,
+                                  avatarUrl: persona.avatarPath,
+                                  isSelected: _selectedSenderId == senderId,
+                                  icon: Icons.account_circle_outlined,
+                                  color: theme.colorScheme.tertiary,
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedSenderId = senderId;
+                                    });
+                                    Navigator.pop(context);
+                                  },
+                                  theme: theme,
+                                );
+                              }),
+                            ],
                             // Divider
                             if (filteredCharacters.isNotEmpty) ...[
                               Padding(
@@ -271,6 +321,7 @@ class _ChatInputState extends State<ChatInput> {
                               }),
                             ],
                             if (filteredCharacters.isEmpty &&
+                                filteredPersonas.isEmpty &&
                                 _searchQuery.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.all(32.0),
@@ -358,6 +409,29 @@ class _ChatInputState extends State<ChatInput> {
         radius: 18,
         backgroundColor: Colors.amber[100],
         child: Icon(Icons.auto_stories, size: 20, color: Colors.amber[900]),
+      );
+    } else if (_selectedSenderId?.startsWith('persona:') == true) {
+      final personaId = _selectedSenderId!.substring('persona:'.length);
+      final persona = widget.personas.firstWhereOrNull(
+        (item) => item.id == personaId,
+      );
+      final avatarUrl = persona?.avatarPath;
+      final initials = persona != null && persona.name.isNotEmpty
+          ? persona.name[0].toUpperCase()
+          : '?';
+      return CircleAvatar(
+        radius: 18,
+        backgroundColor: theme.colorScheme.tertiaryContainer,
+        backgroundImage: adaptiveImageProvider(avatarUrl),
+        child: avatarUrl == null || avatarUrl.isEmpty
+            ? Text(
+                initials,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onTertiaryContainer,
+                  fontWeight: FontWeight.bold,
+                ),
+              )
+            : null,
       );
     } else {
       final char = widget.allAvailableCharacters.firstWhereOrNull(

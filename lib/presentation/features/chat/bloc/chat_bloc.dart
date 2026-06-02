@@ -3,13 +3,13 @@ import 'package:collection/collection.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/chat.dart';
 import '../../../../domain/entities/message.dart';
+import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/world_book.dart';
 import '../../../../domain/entities/story_state.dart';
 import '../../../../domain/repositories/world_book_repository.dart';
 import '../../../../domain/repositories/story_state_repository.dart';
 import '../../../../domain/repositories/settings_repository.dart';
 import '../../../../core/utils/id_generator.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../domain/usecases/load_character.dart';
 import '../../../../domain/usecases/manage_chat.dart';
 import '../../../../domain/usecases/rewrite_chat_message.dart';
@@ -104,12 +104,23 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           (list) => list,
         );
 
-        final usernameResult = await settingsRepository.getString(
-          AppConstants.keyUsername,
+        final personasResult = await settingsRepository.getPersonas();
+        final personas = personasResult.fold(
+          (_) => <UserPersona>[],
+          (list) => list,
         );
-        final username = usernameResult.fold(
-          (_) => 'User',
-          (val) => val ?? 'User',
+        final defaultPersonaResult = await settingsRepository
+            .getDefaultPersona();
+        final defaultPersona = defaultPersonaResult.fold(
+          (_) =>
+              const UserPersona(id: UserPersona.defaultPersonaId, name: 'User'),
+          (persona) => persona,
+        );
+        final defaultPersonaIdResult = await settingsRepository
+            .getDefaultPersonaId();
+        final defaultPersonaId = defaultPersonaIdResult.fold(
+          (_) => defaultPersona.id,
+          (id) => id,
         );
 
         final allMessagesResult = await manageChat.getMessages(chat.id);
@@ -139,7 +150,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
                   ? messages.last.id
                   : null,
               storyStates: storyStates,
-              username: username,
+              personas: personas,
+              defaultPersonaId: defaultPersonaId,
+              username: defaultPersona.name,
             ),
           );
         });

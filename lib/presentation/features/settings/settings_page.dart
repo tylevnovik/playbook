@@ -14,6 +14,7 @@ import 'bloc/settings_bloc.dart';
 import 'widgets/api_config_section.dart';
 import 'widgets/theme_section.dart';
 import 'widgets/data_section.dart';
+import 'widgets/persona_section.dart';
 import 'widgets/prompt_preset_section.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -329,6 +330,23 @@ class SettingsPage extends StatelessWidget {
           },
           onExportPreset: (preset) => _exportPromptPreset(context, preset),
           onImportPreset: () => _importPromptPreset(context),
+        ),
+        const SizedBox(height: 16),
+        PersonaSection(
+          personas: state.personas,
+          defaultPersonaId: state.defaultPersonaId,
+          onSavePersona: (persona) {
+            bloc.add(SavePersona(persona));
+          },
+          onAddPersona: (persona) {
+            bloc.add(AddPersona(persona));
+          },
+          onDeletePersona: (id) {
+            bloc.add(DeletePersona(id));
+          },
+          onSetDefaultPersona: (id) {
+            bloc.add(SetDefaultPersona(id));
+          },
         ),
         const SizedBox(height: 16),
         ThemeSection(

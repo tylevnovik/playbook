@@ -58,6 +58,8 @@ class AppConstants {
   static const String keyPrimaryColor = 'primary_color';
   static const String keyUsername = 'username';
   static const String keyUserDescription = 'user_description';
+  static const String keyPersonas = 'personas';
+  static const String keyDefaultPersonaId = 'default_persona_id';
   static const String keyDefaultProvider = 'default_provider';
   static const String keyProviderProfiles = 'provider_profiles';
   static const String keyDefaultProviderProfileId =

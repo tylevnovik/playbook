@@ -2,7 +2,9 @@
 
 Date: 2026-06-02
 
-Scope: implement the first "compat import + Prompt Preset" milestone from `docs/sillytavern-gap-analysis.md`.
+Scope: track incremental implementation batches from `docs/sillytavern-gap-analysis.md`.
+
+## Batch 1: Compat Import + Prompt Preset
 
 - [x] Read the gap analysis, current repo state, and prior Playbook context.
 - [x] Inspect the current character/world-book/import/settings/prompt/chat seams.
@@ -12,3 +14,12 @@ Scope: implement the first "compat import + Prompt Preset" milestone from `docs/
 - [x] Wire Prompt Preset into prompt assembly, stop strings, macros, and preview metadata.
 - [x] Add usable settings/chat UI for preset management and prompt preview source/token details.
 - [x] Add focused tests and run build_runner, analyze, test, web debug build, and Windows debug build.
+
+## Batch 2: Persona / User Identity Library
+
+- [x] Add Persona entity, settings persistence, backup keys, and default persona selection.
+- [x] Wire default Persona into chat prompt assembly, prompt preview, and streaming/non-streaming send paths.
+- [x] Add Persona sender identities to the chat input identity picker.
+- [x] Add settings UI for Persona creation, editing, deletion, and default selection.
+- [x] Add focused Persona tests and run analyze/test/build verification for this batch.
+- [ ] Commit the Persona batch as a small checkpoint before continuing the roadmap.

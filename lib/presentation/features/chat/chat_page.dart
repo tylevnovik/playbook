@@ -246,6 +246,8 @@ class _ChatPageState extends State<ChatPage> {
             ChatInput(
               isSending: state.isSending,
               allAvailableCharacters: state.allAvailableCharacters,
+              personas: state.personas,
+              defaultPersonaId: state.defaultPersonaId,
               username: state.username,
               onSend: (text, attachments, senderId) {
                 context.read<ChatBloc>().add(
@@ -404,6 +406,8 @@ class _ChatPageState extends State<ChatPage> {
                   ChatInput(
                     isSending: state.isSending,
                     allAvailableCharacters: state.allAvailableCharacters,
+                    personas: state.personas,
+                    defaultPersonaId: state.defaultPersonaId,
                     username: state.username,
                     onSend: (text, attachments, senderId) {
                       context.read<ChatBloc>().add(

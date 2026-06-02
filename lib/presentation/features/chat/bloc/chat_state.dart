@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/chat.dart';
 import '../../../../domain/entities/message.dart';
+import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/world_book.dart';
 import '../../../../domain/entities/story_state.dart';
 
@@ -24,6 +25,8 @@ class ChatLoaded extends ChatState {
   final Map<String, List<Message>> branches; // Maps parentId to children
   final String? currentLeafMessageId;
   final List<StoryState> storyStates;
+  final List<UserPersona> personas;
+  final String defaultPersonaId;
   final String username;
   final bool isSending;
   final String? generationError;
@@ -38,6 +41,8 @@ class ChatLoaded extends ChatState {
     required this.branches,
     this.currentLeafMessageId,
     this.storyStates = const [],
+    this.personas = const [],
+    this.defaultPersonaId = UserPersona.defaultPersonaId,
     this.username = 'User',
     this.isSending = false,
     this.generationError,
@@ -53,6 +58,8 @@ class ChatLoaded extends ChatState {
     Map<String, List<Message>>? branches,
     String? currentLeafMessageId,
     List<StoryState>? storyStates,
+    List<UserPersona>? personas,
+    String? defaultPersonaId,
     String? username,
     bool? isSending,
     String? generationError,
@@ -70,6 +77,8 @@ class ChatLoaded extends ChatState {
       branches: branches ?? this.branches,
       currentLeafMessageId: currentLeafMessageId ?? this.currentLeafMessageId,
       storyStates: storyStates ?? this.storyStates,
+      personas: personas ?? this.personas,
+      defaultPersonaId: defaultPersonaId ?? this.defaultPersonaId,
       username: username ?? this.username,
       isSending: isSending ?? this.isSending,
       generationError: clearGenerationError
@@ -89,6 +98,8 @@ class ChatLoaded extends ChatState {
     branches,
     currentLeafMessageId,
     storyStates,
+    personas,
+    defaultPersonaId,
     username,
     isSending,
     generationError,

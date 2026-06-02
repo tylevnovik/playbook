@@ -1,12 +1,12 @@
 import 'package:dartz/dartz.dart';
 
-import '../../core/constants/app_constants.dart';
 import '../../core/error/failures.dart';
 import '../../core/utils/token_estimator.dart';
 import '../entities/character.dart';
 import '../entities/chat.dart';
 import '../entities/llm_config.dart';
 import '../entities/message.dart';
+import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
 import '../repositories/settings_repository.dart';
 import 'build_prompt.dart';
@@ -45,20 +45,16 @@ class BuildPromptPreview {
         stopStrings: promptPreset.stopStrings,
       );
 
-      final usernameResult = await settingsRepository.getString(
-        AppConstants.keyUsername,
+      final personasResult = await settingsRepository.getPersonas();
+      final personas = personasResult.fold(
+        (_) => <UserPersona>[],
+        (value) => value,
       );
-      final username = usernameResult.fold(
-        (_) => 'User',
-        (value) => value ?? 'User',
-      );
-
-      final userDescResult = await settingsRepository.getString(
-        AppConstants.keyUserDescription,
-      );
-      final userDescription = userDescResult.fold(
-        (_) => '',
-        (value) => value ?? '',
+      final defaultPersonaResult = await settingsRepository.getDefaultPersona();
+      final defaultPersona = defaultPersonaResult.fold(
+        (_) =>
+            const UserPersona(id: UserPersona.defaultPersonaId, name: 'User'),
+        (value) => value,
       );
 
       final promptResult = await buildPrompt(
@@ -68,12 +64,13 @@ class BuildPromptPreview {
         worldBookIds: chat.worldBookIds,
         messages: messages,
         config: effectiveConfig,
-        username: username,
-        userDescription: userDescription,
+        username: defaultPersona.name,
+        userDescription: defaultPersona.description,
         systemPromptOverride: systemPromptOverride,
         summary: chat.summary,
         allAvailableCharacters: allAvailableCharacters,
         promptPreset: promptPreset,
+        personas: personas,
       );
 
       return promptResult.map(

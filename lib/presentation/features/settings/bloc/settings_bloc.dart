@@ -5,6 +5,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../data/services/api_diagnostics_service.dart';
 import '../../../../domain/entities/llm_config.dart';
+import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/prompt_preset.dart';
 import '../../../../domain/repositories/settings_repository.dart';
 
@@ -77,6 +78,42 @@ class DiscoverProviderModels extends SettingsEvent {
 
   @override
   List<Object?> get props => [profile];
+}
+
+class SavePersona extends SettingsEvent {
+  final UserPersona persona;
+
+  SavePersona(this.persona);
+
+  @override
+  List<Object?> get props => [persona];
+}
+
+class AddPersona extends SettingsEvent {
+  final UserPersona persona;
+
+  AddPersona(this.persona);
+
+  @override
+  List<Object?> get props => [persona];
+}
+
+class DeletePersona extends SettingsEvent {
+  final String id;
+
+  DeletePersona(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class SetDefaultPersona extends SettingsEvent {
+  final String id;
+
+  SetDefaultPersona(this.id);
+
+  @override
+  List<Object?> get props => [id];
 }
 
 class SavePromptPreset extends SettingsEvent {
@@ -179,6 +216,8 @@ class SettingsLoaded extends SettingsState {
   final Map<String, String> values;
   final List<LlmProviderProfile> providerProfiles;
   final String defaultProviderProfileId;
+  final List<UserPersona> personas;
+  final String defaultPersonaId;
   final List<PromptPreset> promptPresets;
   final String defaultPromptPresetId;
   final Map<String, ProviderDiagnostics> diagnostics;
@@ -187,6 +226,8 @@ class SettingsLoaded extends SettingsState {
     required this.values,
     required this.providerProfiles,
     required this.defaultProviderProfileId,
+    required this.personas,
+    required this.defaultPersonaId,
     required this.promptPresets,
     required this.defaultPromptPresetId,
     this.diagnostics = const {},
@@ -203,6 +244,8 @@ class SettingsLoaded extends SettingsState {
     Map<String, String>? values,
     List<LlmProviderProfile>? providerProfiles,
     String? defaultProviderProfileId,
+    List<UserPersona>? personas,
+    String? defaultPersonaId,
     List<PromptPreset>? promptPresets,
     String? defaultPromptPresetId,
     Map<String, ProviderDiagnostics>? diagnostics,
@@ -212,6 +255,8 @@ class SettingsLoaded extends SettingsState {
       providerProfiles: providerProfiles ?? this.providerProfiles,
       defaultProviderProfileId:
           defaultProviderProfileId ?? this.defaultProviderProfileId,
+      personas: personas ?? this.personas,
+      defaultPersonaId: defaultPersonaId ?? this.defaultPersonaId,
       promptPresets: promptPresets ?? this.promptPresets,
       defaultPromptPresetId:
           defaultPromptPresetId ?? this.defaultPromptPresetId,
@@ -224,6 +269,8 @@ class SettingsLoaded extends SettingsState {
     values,
     providerProfiles,
     defaultProviderProfileId,
+    personas,
+    defaultPersonaId,
     promptPresets,
     defaultPromptPresetId,
     diagnostics,
@@ -254,6 +301,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<SetDefaultProviderProfile>(_onSetDefaultProviderProfile);
     on<TestProviderConnection>(_onTestConnection);
     on<DiscoverProviderModels>(_onDiscoverModels);
+    on<SavePersona>(_onSavePersona);
+    on<AddPersona>(_onAddPersona);
+    on<DeletePersona>(_onDeletePersona);
+    on<SetDefaultPersona>(_onSetDefaultPersona);
     on<SavePromptPreset>(_onSavePromptPreset);
     on<AddPromptPreset>(_onAddPromptPreset);
     on<DeletePromptPreset>(_onDeletePromptPreset);
@@ -272,6 +323,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final valuesResult = await _loadValues();
     final profilesResult = await _repository.getProviderProfiles();
     final defaultIdResult = await _repository.getDefaultProviderProfileId();
+    final personasResult = await _repository.getPersonas();
+    final defaultPersonaIdResult = await _repository.getDefaultPersonaId();
     final promptPresetsResult = await _repository.getPromptPresets();
     final defaultPromptPresetIdResult = await _repository
         .getDefaultPromptPresetId();
@@ -280,6 +333,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         valuesResult.$1 ??
         profilesResult.fold((f) => f, (_) => null) ??
         defaultIdResult.fold((f) => f, (_) => null) ??
+        personasResult.fold((f) => f, (_) => null) ??
+        defaultPersonaIdResult.fold((f) => f, (_) => null) ??
         promptPresetsResult.fold((f) => f, (_) => null) ??
         defaultPromptPresetIdResult.fold((f) => f, (_) => null);
     if (failure != null) {
@@ -294,6 +349,12 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           ? profiles.first.id
           : AppConstants.profileOpenaiOfficial,
     );
+    final personas = personasResult.getOrElse(
+      () => const [UserPersona(id: UserPersona.defaultPersonaId, name: 'User')],
+    );
+    final defaultPersonaId = defaultPersonaIdResult.getOrElse(
+      () => UserPersona.defaultPersonaId,
+    );
     final promptPresets = promptPresetsResult.getOrElse(
       PromptPreset.builtInPresets,
     );
@@ -306,6 +367,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         values: values,
         providerProfiles: profiles,
         defaultProviderProfileId: defaultId,
+        personas: personas,
+        defaultPersonaId: defaultPersonaId,
         promptPresets: promptPresets,
         defaultPromptPresetId: defaultPromptPresetId,
         diagnostics: previousDiagnostics,
@@ -323,7 +386,11 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       if (current is SettingsLoaded) {
         final values = Map<String, String>.from(current.values)
           ..[event.key] = event.value;
-        emit(current.copyWith(values: values));
+        final personas = _syncDefaultPersonaFromValues(
+          current.personas,
+          values,
+        );
+        emit(current.copyWith(values: values, personas: personas));
       } else {
         add(LoadSettings());
       }
@@ -497,6 +564,102 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
   }
 
+  Future<void> _onSavePersona(
+    SavePersona event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final personas = current.personas.map((persona) {
+      return persona.id == event.persona.id ? event.persona : persona;
+    }).toList();
+
+    final result = await _repository.savePersonas(personas);
+    final syncResult = event.persona.id == current.defaultPersonaId
+        ? await _repository.setDefaultPersonaId(event.persona.id)
+        : null;
+    final failure =
+        result.fold((f) => f, (_) => null) ??
+        syncResult?.fold((f) => f, (_) => null);
+    if (failure != null) {
+      emit(SettingsError(failure.message));
+      return;
+    }
+
+    final values = Map<String, String>.from(current.values);
+    if (event.persona.id == current.defaultPersonaId) {
+      values[AppConstants.keyUsername] = event.persona.name;
+      values[AppConstants.keyUserDescription] = event.persona.description;
+    }
+    emit(current.copyWith(personas: personas, values: values));
+  }
+
+  Future<void> _onAddPersona(
+    AddPersona event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final personas = [...current.personas, event.persona];
+    final result = await _repository.savePersonas(personas);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(personas: personas));
+    });
+  }
+
+  Future<void> _onDeletePersona(
+    DeletePersona event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    final target = current.personas
+        .where((persona) => persona.id == event.id)
+        .firstOrNull;
+    if (target == null || target.isBuiltIn) return;
+
+    final personas = current.personas
+        .where((persona) => persona.id != event.id)
+        .toList();
+    final nextDefaultId = current.defaultPersonaId == event.id
+        ? UserPersona.defaultPersonaId
+        : current.defaultPersonaId;
+
+    final saveResult = await _repository.savePersonas(personas);
+    final defaultResult = await _repository.setDefaultPersonaId(nextDefaultId);
+    final failure =
+        saveResult.fold((f) => f, (_) => null) ??
+        defaultResult.fold((f) => f, (_) => null);
+    if (failure != null) {
+      emit(SettingsError(failure.message));
+      return;
+    }
+
+    emit(current.copyWith(personas: personas, defaultPersonaId: nextDefaultId));
+  }
+
+  Future<void> _onSetDefaultPersona(
+    SetDefaultPersona event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    if (!current.personas.any((persona) => persona.id == event.id)) return;
+
+    final result = await _repository.setDefaultPersonaId(event.id);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      final selected = current.personas.firstWhere(
+        (persona) => persona.id == event.id,
+      );
+      final values = Map<String, String>.from(current.values)
+        ..[AppConstants.keyUsername] = selected.name
+        ..[AppConstants.keyUserDescription] = selected.description;
+      emit(current.copyWith(defaultPersonaId: event.id, values: values));
+    });
+  }
+
   Future<void> _onSavePromptPreset(
     SavePromptPreset event,
     Emitter<SettingsState> emit,
@@ -608,6 +771,23 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       updated[profileId] ?? const ProviderDiagnostics(),
     );
     return updated;
+  }
+
+  List<UserPersona> _syncDefaultPersonaFromValues(
+    List<UserPersona> personas,
+    Map<String, String> values,
+  ) {
+    final username = values[AppConstants.keyUsername];
+    final description = values[AppConstants.keyUserDescription];
+    if (username == null && description == null) return personas;
+
+    return personas.map((persona) {
+      if (persona.id != UserPersona.defaultPersonaId) return persona;
+      return persona.copyWith(
+        name: username ?? persona.name,
+        description: description ?? persona.description,
+      );
+    }).toList();
   }
 }
 

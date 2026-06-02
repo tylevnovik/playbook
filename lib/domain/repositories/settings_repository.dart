@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import '../../core/error/failures.dart';
 import '../entities/llm_config.dart';
+import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
 
 abstract class SettingsRepository {
@@ -21,6 +22,11 @@ abstract class SettingsRepository {
   Future<Either<Failure, String>> getDefaultProviderProfileId();
   Future<Either<Failure, void>> setDefaultProviderProfileId(String id);
   Future<Either<Failure, LlmProviderType>> getDefaultProvider();
+  Future<Either<Failure, List<UserPersona>>> getPersonas();
+  Future<Either<Failure, void>> savePersonas(List<UserPersona> personas);
+  Future<Either<Failure, String>> getDefaultPersonaId();
+  Future<Either<Failure, void>> setDefaultPersonaId(String id);
+  Future<Either<Failure, UserPersona>> getDefaultPersona();
   Future<Either<Failure, List<PromptPreset>>> getPromptPresets();
   Future<Either<Failure, void>> savePromptPresets(List<PromptPreset> presets);
   Future<Either<Failure, String>> getDefaultPromptPresetId();

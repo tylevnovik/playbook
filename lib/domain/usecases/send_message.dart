@@ -3,6 +3,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/error/failures.dart';
 import '../entities/message.dart';
 import '../entities/character.dart';
+import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
 import '../repositories/llm_repository.dart';
 import '../repositories/chat_repository.dart';
@@ -55,20 +56,7 @@ class SendMessage {
         final effectiveConfig = config.copyWith(
           stopStrings: promptPreset.stopStrings,
         );
-        final usernameResult = await settingsRepository.getString(
-          AppConstants.keyUsername,
-        );
-        final username = usernameResult.fold(
-          (_) => 'User',
-          (val) => val ?? 'User',
-        );
-        final userDescResult = await settingsRepository.getString(
-          AppConstants.keyUserDescription,
-        );
-        final userDescription = userDescResult.fold(
-          (_) => '',
-          (val) => val ?? '',
-        );
+        final personaContext = await _loadPersonaContext();
 
         final messagesResult = await chatRepository.getBranchMessages(
           chatId,
@@ -131,10 +119,11 @@ class SendMessage {
               worldBookIds: activeChat.worldBookIds,
               messages: [...messages, userMessage],
               config: effectiveConfig,
-              username: username,
-              userDescription: userDescription,
+              username: personaContext.defaultPersona.name,
+              userDescription: personaContext.defaultPersona.description,
               summary: currentSummary,
               promptPreset: promptPreset,
+              personas: personaContext.personas,
             );
 
             return await promptMessagesResult.fold(
@@ -204,4 +193,25 @@ class SendMessage {
     }
     return '${text.substring(0, maxLength - 3).trimRight()}...';
   }
+
+  Future<_PersonaContext> _loadPersonaContext() async {
+    final personasResult = await settingsRepository.getPersonas();
+    final personas = personasResult.fold(
+      (_) => <UserPersona>[],
+      (value) => value,
+    );
+    final defaultResult = await settingsRepository.getDefaultPersona();
+    final defaultPersona = defaultResult.fold(
+      (_) => const UserPersona(id: UserPersona.defaultPersonaId, name: 'User'),
+      (value) => value,
+    );
+    return _PersonaContext(personas: personas, defaultPersona: defaultPersona);
+  }
+}
+
+class _PersonaContext {
+  final List<UserPersona> personas;
+  final UserPersona defaultPersona;
+
+  const _PersonaContext({required this.personas, required this.defaultPersona});
 }

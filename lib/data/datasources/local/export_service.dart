@@ -52,6 +52,8 @@ class ExportService {
     AppConstants.keyPrimaryColor,
     AppConstants.keyUsername,
     AppConstants.keyUserDescription,
+    AppConstants.keyPersonas,
+    AppConstants.keyDefaultPersonaId,
     AppConstants.keyDefaultProvider,
     AppConstants.keyProviderProfiles,
     AppConstants.keyDefaultProviderProfileId,

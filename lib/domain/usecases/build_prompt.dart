@@ -5,6 +5,7 @@ import '../../core/utils/token_estimator.dart';
 import '../entities/character.dart';
 import '../entities/message.dart';
 import '../entities/llm_config.dart';
+import '../entities/persona.dart';
 import '../entities/story_state.dart';
 import '../entities/world_book.dart';
 import '../entities/prompt_preset.dart';
@@ -35,6 +36,7 @@ class BuildPrompt {
     String? summary,
     List<Character> allAvailableCharacters = const [],
     PromptPreset? promptPreset,
+    List<UserPersona> personas = const [],
   }) async {
     final promptMessages = <Message>[];
     final activePreset = promptPreset ?? PromptPreset.builtInPresets().first;
@@ -214,12 +216,16 @@ class BuildPrompt {
       if (msg.senderId == 'dm') {
         prefix = '[DM]';
       } else if (msg.senderId != null) {
-        final char =
-            allCharacters.firstWhereOrNull((c) => c.id == msg.senderId) ??
-            allAvailableCharacters.firstWhereOrNull(
-              (c) => c.id == msg.senderId,
-            );
-        if (char != null) {
+        final persona = _personaForSenderId(msg.senderId, personas);
+        final char = persona == null
+            ? allCharacters.firstWhereOrNull((c) => c.id == msg.senderId) ??
+                  allAvailableCharacters.firstWhereOrNull(
+                    (c) => c.id == msg.senderId,
+                  )
+            : null;
+        if (persona != null) {
+          prefix = '[${persona.name}]';
+        } else if (char != null) {
           prefix = '[${char.name}]';
         } else {
           prefix = '[Character]';
@@ -490,6 +496,15 @@ class BuildPrompt {
           .replaceAll('{${entry.key}}', entry.value);
     }
     return rendered;
+  }
+
+  UserPersona? _personaForSenderId(
+    String? senderId,
+    List<UserPersona> personas,
+  ) {
+    if (senderId == null || !senderId.startsWith('persona:')) return null;
+    final id = senderId.substring('persona:'.length);
+    return personas.firstWhereOrNull((persona) => persona.id == id);
   }
 }
 

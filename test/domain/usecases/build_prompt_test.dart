@@ -7,6 +7,7 @@ import 'package:playbook/domain/repositories/story_state_repository.dart';
 import 'package:playbook/domain/entities/character.dart';
 import 'package:playbook/domain/entities/message.dart';
 import 'package:playbook/domain/entities/llm_config.dart';
+import 'package:playbook/domain/entities/persona.dart';
 import 'package:playbook/domain/entities/prompt_preset.dart';
 import 'package:playbook/domain/entities/story_state.dart';
 import 'package:playbook/domain/entities/world_book.dart';
@@ -350,6 +351,56 @@ void main() {
 
       final userMsg = promptMessages.firstWhere((m) => m.id == 'msg1');
       expect(userMsg.content, contains('[Alice]'));
+    });
+  });
+
+  test('buildPrompt labels user persona sender messages', () async {
+    const config = LlmConfig(
+      providerType: LlmProviderType.openai,
+      apiKey: 'api-key',
+      baseUrl: 'base-url',
+      model: 'model',
+      contextWindow: 4000,
+      maxTokens: 1000,
+      temperature: 0.7,
+    );
+
+    when(
+      () => mockStoryStateRepository.getActiveStoryStates(any()),
+    ).thenAnswer((_) async => const Right([]));
+
+    final result = await buildPrompt(
+      chatId: 'chat1',
+      activeCharacter: null,
+      allCharacters: const [],
+      worldBookIds: const [],
+      messages: [
+        Message(
+          id: 'msg1',
+          chatId: 'chat1',
+          role: MessageRole.user,
+          senderId: 'persona:rogue',
+          content: 'I slip into the alley.',
+          createdAt: DateTime.now(),
+        ),
+      ],
+      config: config,
+      username: 'Alice',
+      personas: const [
+        UserPersona(
+          id: 'rogue',
+          name: 'Rook',
+          description: 'A streetwise investigator.',
+        ),
+      ],
+    );
+
+    expect(result.isRight(), isTrue);
+    result.fold((failure) => fail('Should not return failure'), (
+      promptMessages,
+    ) {
+      final userMsg = promptMessages.firstWhere((m) => m.id == 'msg1');
+      expect(userMsg.content, '[Rook]: I slip into the alley.');
     });
   });
 

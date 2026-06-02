@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/error/failures.dart';
 import '../../../domain/entities/llm_config.dart';
+import '../../../domain/entities/persona.dart';
 import '../../../domain/entities/prompt_preset.dart';
 import '../../../domain/repositories/settings_repository.dart';
 
@@ -197,6 +198,98 @@ class SettingsRepositoryImpl implements SettingsRepository {
   }
 
   @override
+  Future<Either<Failure, List<UserPersona>>> getPersonas() async {
+    try {
+      return Right(_loadPersonas());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> savePersonas(List<UserPersona> personas) async {
+    try {
+      UserPersona? savedDefaultPersona;
+      for (final persona in personas) {
+        if (persona.id == UserPersona.defaultPersonaId) {
+          savedDefaultPersona = persona;
+          break;
+        }
+      }
+      if (savedDefaultPersona != null) {
+        await _prefs.setString(
+          AppConstants.keyUsername,
+          savedDefaultPersona.name,
+        );
+        await _prefs.setString(
+          AppConstants.keyUserDescription,
+          savedDefaultPersona.description,
+        );
+      }
+
+      final normalized = _normalizePersonas(personas);
+      await _prefs.setString(
+        AppConstants.keyPersonas,
+        jsonEncode(normalized.map((persona) => persona.toJson()).toList()),
+      );
+      final defaultId = _defaultPersonaId(normalized);
+      if (!normalized.any((persona) => persona.id == defaultId)) {
+        await _prefs.setString(
+          AppConstants.keyDefaultPersonaId,
+          normalized.first.id,
+        );
+      }
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> getDefaultPersonaId() async {
+    try {
+      return Right(_defaultPersonaId(_loadPersonas()));
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> setDefaultPersonaId(String id) async {
+    try {
+      await _prefs.setString(AppConstants.keyDefaultPersonaId, id);
+      final persona = _loadPersonas().firstWhere(
+        (item) => item.id == id,
+        orElse: () => _defaultPersonaFromLegacySettings(),
+      );
+      await _prefs.setString(AppConstants.keyUsername, persona.name);
+      await _prefs.setString(
+        AppConstants.keyUserDescription,
+        persona.description,
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserPersona>> getDefaultPersona() async {
+    try {
+      final personas = _loadPersonas();
+      final defaultId = _defaultPersonaId(personas);
+      return Right(
+        personas.firstWhere(
+          (persona) => persona.id == defaultId,
+          orElse: () => personas.first,
+        ),
+      );
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, List<PromptPreset>>> getPromptPresets() async {
     try {
       return Right(_loadPromptPresets());
@@ -345,6 +438,42 @@ class SettingsRepositoryImpl implements SettingsRepository {
       byId[builtIn.id] = builtIn;
     }
     return byId.values.toList();
+  }
+
+  List<UserPersona> _loadPersonas() {
+    final encoded = _prefs.getString(AppConstants.keyPersonas);
+    if (encoded == null || encoded.trim().isEmpty) {
+      return [_defaultPersonaFromLegacySettings()];
+    }
+
+    final decoded = jsonDecode(encoded);
+    if (decoded is! List) return [_defaultPersonaFromLegacySettings()];
+    final personas = decoded
+        .whereType<Map>()
+        .map((item) => UserPersona.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    return _normalizePersonas(personas);
+  }
+
+  List<UserPersona> _normalizePersonas(List<UserPersona> personas) {
+    final defaultPersona = _defaultPersonaFromLegacySettings();
+    final byId = <String, UserPersona>{
+      defaultPersona.id: defaultPersona,
+      for (final persona in personas)
+        if (persona.id != defaultPersona.id) persona.id: persona,
+    };
+    return byId.values.toList();
+  }
+
+  UserPersona _defaultPersonaFromLegacySettings() {
+    final name = _prefs.getString(AppConstants.keyUsername);
+    final description = _prefs.getString(AppConstants.keyUserDescription);
+    return UserPersona(
+      id: UserPersona.defaultPersonaId,
+      name: name == null || name.trim().isEmpty ? 'User' : name.trim(),
+      description: description?.trim() ?? '',
+      isBuiltIn: true,
+    );
   }
 
   bool _isKnownBadBuiltInModel(String model) {
@@ -499,5 +628,13 @@ class SettingsRepositoryImpl implements SettingsRepository {
       orElse: () => presets.first,
     );
     return builtInDefault.id;
+  }
+
+  String _defaultPersonaId(List<UserPersona> personas) {
+    final stored = _prefs.getString(AppConstants.keyDefaultPersonaId);
+    if (stored != null && personas.any((persona) => persona.id == stored)) {
+      return stored;
+    }
+    return UserPersona.defaultPersonaId;
   }
 }

@@ -6,6 +6,7 @@ import '../entities/character.dart';
 import '../entities/chat.dart';
 import '../entities/message.dart';
 import '../entities/prompt_preset.dart';
+import '../entities/persona.dart';
 import '../repositories/chat_repository.dart';
 import '../repositories/llm_repository.dart';
 import '../repositories/settings_repository.dart';
@@ -56,21 +57,7 @@ class StreamChatMessage {
       stopStrings: promptPreset.stopStrings,
     );
 
-    final usernameResult = await settingsRepository.getString(
-      AppConstants.keyUsername,
-    );
-    final username = usernameResult.fold(
-      (_) => 'User',
-      (value) => value ?? 'User',
-    );
-
-    final userDescResult = await settingsRepository.getString(
-      AppConstants.keyUserDescription,
-    );
-    final userDescription = userDescResult.fold(
-      (_) => '',
-      (value) => value ?? '',
-    );
+    final personaContext = await _loadPersonaContext();
 
     final userMessageId = DateTime.now().millisecondsSinceEpoch.toString();
     final userMessage = Message(
@@ -139,12 +126,13 @@ class StreamChatMessage {
       worldBookIds: activeChat.worldBookIds,
       messages: messagesWithUser,
       config: effectiveConfig,
-      username: username,
-      userDescription: userDescription,
+      username: personaContext.defaultPersona.name,
+      userDescription: personaContext.defaultPersona.description,
       systemPromptOverride: systemPromptOverride,
       summary: currentSummary,
       allAvailableCharacters: allAvailableCharacters,
       promptPreset: promptPreset,
+      personas: personaContext.personas,
     );
 
     final promptFailure = promptMessagesResult.fold(
@@ -294,20 +282,7 @@ class StreamChatMessage {
       stopStrings: promptPreset.stopStrings,
     );
 
-    final usernameResult = await settingsRepository.getString(
-      AppConstants.keyUsername,
-    );
-    final username = usernameResult.fold(
-      (_) => 'User',
-      (value) => value ?? 'User',
-    );
-    final userDescResult = await settingsRepository.getString(
-      AppConstants.keyUserDescription,
-    );
-    final userDescription = userDescResult.fold(
-      (_) => '',
-      (value) => value ?? '',
-    );
+    final personaContext = await _loadPersonaContext();
 
     final promptMessagesResult = await buildPrompt(
       chatId: chat.id,
@@ -316,12 +291,13 @@ class StreamChatMessage {
       worldBookIds: chat.worldBookIds,
       messages: currentMessages,
       config: effectiveConfig,
-      username: username,
-      userDescription: userDescription,
+      username: personaContext.defaultPersona.name,
+      userDescription: personaContext.defaultPersona.description,
       systemPromptOverride: systemPromptOverride,
       summary: chat.summary,
       allAvailableCharacters: allAvailableCharacters,
       promptPreset: promptPreset,
+      personas: personaContext.personas,
     );
 
     final promptFailure = promptMessagesResult.fold(
@@ -450,6 +426,20 @@ class StreamChatMessage {
       (_) => PromptPreset.builtInPresets().first,
       (preset) => preset,
     );
+  }
+
+  Future<_PersonaContext> _loadPersonaContext() async {
+    final personasResult = await settingsRepository.getPersonas();
+    final personas = personasResult.fold(
+      (_) => <UserPersona>[],
+      (value) => value,
+    );
+    final defaultResult = await settingsRepository.getDefaultPersona();
+    final defaultPersona = defaultResult.fold(
+      (_) => const UserPersona(id: UserPersona.defaultPersonaId, name: 'User'),
+      (value) => value,
+    );
+    return _PersonaContext(personas: personas, defaultPersona: defaultPersona);
   }
 
   Future<Chat> _ensureAutoChatTitle({
@@ -615,6 +605,13 @@ class StreamChatMessage {
         );
     return matchedChar?.id ?? _fallbackAssistantSenderId(characters);
   }
+}
+
+class _PersonaContext {
+  final List<UserPersona> personas;
+  final UserPersona defaultPersona;
+
+  const _PersonaContext({required this.personas, required this.defaultPersona});
 }
 
 class ChatSendProgress {
