@@ -48,14 +48,16 @@ class ExtractorBloc extends Bloc<ExtractorEvent, ExtractorState> {
     final chats = chatsResult.fold((_) => <Chat>[], (list) => list);
     final chars = charsResult.fold((_) => <Character>[], (list) => list);
 
-    emit(state.copyWith(
-      status: ExtractorStatus.initial,
-      worldBooks: books,
-      chats: chats,
-      allCharacters: chars,
-      errorMessage: null,
-      extractionProgressMessage: null,
-    ));
+    emit(
+      state.copyWith(
+        status: ExtractorStatus.initial,
+        worldBooks: books,
+        chats: chats,
+        allCharacters: chars,
+        errorMessage: null,
+        extractionProgressMessage: null,
+      ),
+    );
   }
 
   String _cleanJsonContent(String content) {
@@ -80,24 +82,29 @@ class ExtractorBloc extends Bloc<ExtractorEvent, ExtractorState> {
     final text = event.text.trim();
     if (text.isEmpty) return;
 
-    emit(state.copyWith(
-      status: ExtractorStatus.loading,
-      errorMessage: null,
-      extractionProgressMessage: '正在分析文本，识别设定实体与角色卡名称...',
-    ));
+    emit(
+      state.copyWith(
+        status: ExtractorStatus.loading,
+        errorMessage: null,
+        extractionProgressMessage: '正在分析文本，识别设定实体与角色卡名称...',
+      ),
+    );
 
     try {
       final configResult = await settingsRepository.getDefaultLlmConfig();
       await configResult.fold(
         (failure) async {
-          emit(state.copyWith(
-            status: ExtractorStatus.error,
-            errorMessage: '获取大模型配置失败: ${failure.message}',
-          ));
+          emit(
+            state.copyWith(
+              status: ExtractorStatus.error,
+              errorMessage: '获取大模型配置失败: ${failure.message}',
+            ),
+          );
         },
         (config) async {
           // --- 第一阶段：识别实体名称 ---
-          const identifierPrompt = '''You are a world-building entity identifier.
+          const identifierPrompt =
+              '''You are a world-building entity identifier.
 Your task is to read the provided setting text and identify all the character profiles and worldview/lore entries mentioned.
 Extract at most 5 key characters and at most 8 key worldview entries that are the most important.
 For each item, output only its name and a very short 1-sentence summary.
@@ -141,24 +148,29 @@ Return ONLY valid JSON. Do not include any markdown fences or conversational exp
 
           await identificationResult.fold(
             (failure) async {
-              emit(state.copyWith(
-                status: ExtractorStatus.error,
-                errorMessage: '实体识别失败: ${failure.message}',
-              ));
+              emit(
+                state.copyWith(
+                  status: ExtractorStatus.error,
+                  errorMessage: '实体识别失败: ${failure.message}',
+                ),
+              );
             },
             (responseContent) async {
               try {
                 final cleaned = _cleanJsonContent(responseContent);
                 final Map<String, dynamic> parsed = jsonDecode(cleaned);
-                
+
                 final List<dynamic> charsList = parsed['characters'] ?? [];
-                final List<dynamic> entriesList = parsed['world_book_entries'] ?? [];
+                final List<dynamic> entriesList =
+                    parsed['world_book_entries'] ?? [];
 
                 if (charsList.isEmpty && entriesList.isEmpty) {
-                  emit(state.copyWith(
-                    status: ExtractorStatus.error,
-                    errorMessage: '未能从文本中识别出任何设定实体或角色名称，请换用更详细的文本重试。',
-                  ));
+                  emit(
+                    state.copyWith(
+                      status: ExtractorStatus.error,
+                      errorMessage: '未能从文本中识别出任何设定实体或角色名称，请换用更详细的文本重试。',
+                    ),
+                  );
                   return;
                 }
 
@@ -171,15 +183,24 @@ Return ONLY valid JSON. Do not include any markdown fences or conversational exp
                 // --- 第二阶段：靶向对每个实体提取高细节内容 ---
                 // 1. 靶向提取角色卡
                 for (final item in charsList) {
-                  final String charName = (item['name'] ?? '').toString().trim();
+                  final String charName = (item['name'] ?? '')
+                      .toString()
+                      .trim();
                   if (charName.isEmpty) continue;
 
                   currentItemIdx++;
-                  emit(state.copyWith(
-                    extractionProgressMessage: '正在提取角色设定: $charName ($currentItemIdx / $totalItems)',
-                  ));
+                  emit(
+                    state.copyWith(
+                      extractionProgressMessage:
+                          '正在提取角色设定: $charName ($currentItemIdx / $totalItems)',
+                    ),
+                  );
 
-                  final extractedChar = await _extractTargetedCharacter(charName, text, config);
+                  final extractedChar = await _extractTargetedCharacter(
+                    charName,
+                    text,
+                    config,
+                  );
                   if (extractedChar != null) {
                     finalCharacters.add(extractedChar);
                   }
@@ -187,41 +208,56 @@ Return ONLY valid JSON. Do not include any markdown fences or conversational exp
 
                 // 2. 靶向提取世界设定百科词条
                 for (final item in entriesList) {
-                  final String entryName = (item['name'] ?? '').toString().trim();
+                  final String entryName = (item['name'] ?? '')
+                      .toString()
+                      .trim();
                   if (entryName.isEmpty) continue;
 
                   currentItemIdx++;
-                  emit(state.copyWith(
-                    extractionProgressMessage: '正在提取词条百科: $entryName ($currentItemIdx / $totalItems)',
-                  ));
+                  emit(
+                    state.copyWith(
+                      extractionProgressMessage:
+                          '正在提取词条百科: $entryName ($currentItemIdx / $totalItems)',
+                    ),
+                  );
 
-                  final extractedEntry = await _extractTargetedEntry(entryName, text, config);
+                  final extractedEntry = await _extractTargetedEntry(
+                    entryName,
+                    text,
+                    config,
+                  );
                   if (extractedEntry != null) {
                     finalEntries.add(extractedEntry);
                   }
                 }
 
-                emit(state.copyWith(
-                  status: ExtractorStatus.success,
-                  extractedCharacters: finalCharacters,
-                  extractedEntries: finalEntries,
-                  extractionProgressMessage: null,
-                ));
+                emit(
+                  state.copyWith(
+                    status: ExtractorStatus.success,
+                    extractedCharacters: finalCharacters,
+                    extractedEntries: finalEntries,
+                    extractionProgressMessage: null,
+                  ),
+                );
               } catch (e) {
-                emit(state.copyWith(
-                  status: ExtractorStatus.error,
-                  errorMessage: '解析实体识别结果 JSON 失败：$e\n原始结果：$responseContent',
-                ));
+                emit(
+                  state.copyWith(
+                    status: ExtractorStatus.error,
+                    errorMessage: '解析实体识别结果 JSON 失败：$e\n原始结果：$responseContent',
+                  ),
+                );
               }
             },
           );
         },
       );
     } catch (e) {
-      emit(state.copyWith(
-        status: ExtractorStatus.error,
-        errorMessage: '提取时发生未知错误: $e',
-      ));
+      emit(
+        state.copyWith(
+          status: ExtractorStatus.error,
+          errorMessage: '提取时发生未知错误: $e',
+        ),
+      );
     }
   }
 
@@ -230,7 +266,8 @@ Return ONLY valid JSON. Do not include any markdown fences or conversational exp
     String sourceText,
     dynamic config,
   ) async {
-    final systemPrompt = '''You are an expert character setting extractor.
+    final systemPrompt =
+        '''You are an expert character setting extractor.
 Your task is to locate all descriptions and background settings about the character named "$name" from the provided source text.
 Extract the detailed description of their background, personality, and appearance.
 Preserve the original setting text and detailed explanations word-for-word or in high detail from the source text. Do NOT summarize, shorten, or generalize. Keep the sentences and structure as close to the original text as possible.
@@ -265,22 +302,19 @@ Important: The JSON values must be written in the same language as the source te
         config: config,
       );
 
-      return responseResult.fold(
-        (_) => null,
-        (responseContent) {
-          try {
-            final cleaned = _cleanJsonContent(responseContent);
-            final Map<String, dynamic> parsed = jsonDecode(cleaned);
-            return {
-              'name': (parsed['name'] ?? name).toString(),
-              'description': (parsed['description'] ?? '').toString(),
-              'greeting': (parsed['greeting'] ?? '').toString(),
-            };
-          } catch (e) {
-            return null;
-          }
-        },
-      );
+      return responseResult.fold((_) => null, (responseContent) {
+        try {
+          final cleaned = _cleanJsonContent(responseContent);
+          final Map<String, dynamic> parsed = jsonDecode(cleaned);
+          return {
+            'name': (parsed['name'] ?? name).toString(),
+            'description': (parsed['description'] ?? '').toString(),
+            'greeting': (parsed['greeting'] ?? '').toString(),
+          };
+        } catch (e) {
+          return null;
+        }
+      });
     } catch (e) {
       return null;
     }
@@ -291,7 +325,8 @@ Important: The JSON values must be written in the same language as the source te
     String sourceText,
     dynamic config,
   ) async {
-    final systemPrompt = '''You are an expert worldview setting extractor.
+    final systemPrompt =
+        '''You are an expert worldview setting extractor.
 Your task is to locate all explanations and descriptions about the entry/setting named "$name" from the provided source text.
 Extract the detailed explanation of this setting.
 Preserve the original setting text and explanations word-for-word or in high detail from the source text. Do NOT summarize, shorten, or generalize. Keep the sentences, details, and structure as close to the original text as possible.
@@ -327,23 +362,20 @@ Important: The JSON values must be written in the same language as the source te
         config: config,
       );
 
-      return responseResult.fold(
-        (_) => null,
-        (responseContent) {
-          try {
-            final cleaned = _cleanJsonContent(responseContent);
-            final Map<String, dynamic> parsed = jsonDecode(cleaned);
-            return {
-              'name': (parsed['name'] ?? name).toString(),
-              'keywords': List<String>.from(parsed['keywords'] ?? []),
-              'content': (parsed['content'] ?? '').toString(),
-              'category': (parsed['category'] ?? 'general').toString(),
-            };
-          } catch (e) {
-            return null;
-          }
-        },
-      );
+      return responseResult.fold((_) => null, (responseContent) {
+        try {
+          final cleaned = _cleanJsonContent(responseContent);
+          final Map<String, dynamic> parsed = jsonDecode(cleaned);
+          return {
+            'name': (parsed['name'] ?? name).toString(),
+            'keywords': List<String>.from(parsed['keywords'] ?? []),
+            'content': (parsed['content'] ?? '').toString(),
+            'category': (parsed['category'] ?? 'general').toString(),
+          };
+        } catch (e) {
+          return null;
+        }
+      });
     } catch (e) {
       return null;
     }
@@ -359,23 +391,27 @@ Important: The JSON values must be written in the same language as the source te
       final messagesResult = await chatRepository.getMessages(event.chatId);
       await messagesResult.fold(
         (failure) async {
-          emit(state.copyWith(
-            status: ExtractorStatus.error,
-            errorMessage: '获取聊天消息失败: ${failure.message}',
-          ));
+          emit(
+            state.copyWith(
+              status: ExtractorStatus.error,
+              errorMessage: '获取聊天消息失败: ${failure.message}',
+            ),
+          );
         },
         (messages) async {
           if (messages.isEmpty) {
-            emit(state.copyWith(
-              status: ExtractorStatus.error,
-              errorMessage: '当前聊天会话没有消息历史，无法提取。',
-            ));
+            emit(
+              state.copyWith(
+                status: ExtractorStatus.error,
+                errorMessage: '当前聊天会话没有消息历史，无法提取。',
+              ),
+            );
             return;
           }
 
           // 仅获取最后 50 条消息以避免上下文超限
-          final recentMessages = messages.length > 50 
-              ? messages.sublist(messages.length - 50) 
+          final recentMessages = messages.length > 50
+              ? messages.sublist(messages.length - 50)
               : messages;
 
           final StringBuffer chatTranscript = StringBuffer();
@@ -384,21 +420,26 @@ Important: The JSON values must be written in the same language as the source te
             if (msg.role == MessageRole.user) {
               senderName = '用户';
             } else {
-              final character = state.allCharacters.firstWhereOrNull((c) => c.id == msg.senderId);
+              final character = state.allCharacters.firstWhereOrNull(
+                (c) => c.id == msg.senderId,
+              );
               senderName = character?.name ?? 'AI角色';
             }
             chatTranscript.writeln('$senderName: ${msg.content}');
           }
 
-          final systemPromptText = '以下是一段角色扮演或故事创作的聊天历史记录。请分析该对话，提取其中涉及的重要角色设定卡以及世界观百科背景设定。\n\n对话记录：\n${chatTranscript.toString()}';
+          final systemPromptText =
+              '以下是一段角色扮演或故事创作的聊天历史记录。请分析该对话，提取其中涉及的重要角色设定卡以及世界观百科背景设定。\n\n对话记录：\n${chatTranscript.toString()}';
           add(ExtractFromTextEvent(systemPromptText));
         },
       );
     } catch (e) {
-      emit(state.copyWith(
-        status: ExtractorStatus.error,
-        errorMessage: '获取聊天数据时发生错误: $e',
-      ));
+      emit(
+        state.copyWith(
+          status: ExtractorStatus.error,
+          errorMessage: '获取聊天数据时发生错误: $e',
+        ),
+      );
     }
   }
 
@@ -429,7 +470,8 @@ Important: The JSON values must be written in the same language as the source te
         String? targetWbId = event.destinationWorldBookId;
 
         // 如果是新建世界书
-        if (event.newWorldBookName != null && event.newWorldBookName!.trim().isNotEmpty) {
+        if (event.newWorldBookName != null &&
+            event.newWorldBookName!.trim().isNotEmpty) {
           final newWb = WorldBook(
             id: IdGenerator.generate(),
             name: event.newWorldBookName!.trim(),
@@ -437,7 +479,9 @@ Important: The JSON values must be written in the same language as the source te
             createdAt: DateTime.now(),
             updatedAt: DateTime.now(),
           );
-          final createWbResult = await worldBookRepository.createWorldBook(newWb);
+          final createWbResult = await worldBookRepository.createWorldBook(
+            newWb,
+          );
           createWbResult.fold(
             (failure) => throw Exception('创建世界书失败: ${failure.message}'),
             (wb) => targetWbId = wb.id,
@@ -469,10 +513,12 @@ Important: The JSON values must be written in the same language as the source te
       // 重新加载初始数据（刷新列表）
       add(LoadExtractorInitialData());
     } catch (e) {
-      emit(state.copyWith(
-        status: ExtractorStatus.error,
-        errorMessage: '导入过程中发生错误: $e',
-      ));
+      emit(
+        state.copyWith(
+          status: ExtractorStatus.error,
+          errorMessage: '导入过程中发生错误: $e',
+        ),
+      );
     }
   }
 }

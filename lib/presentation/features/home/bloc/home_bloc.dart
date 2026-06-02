@@ -71,16 +71,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     emit(HomeLoading());
     final charResult = await _repository.getAllCharacters();
     final chatResult = await _chatRepository.getAllChats();
-    
-    charResult.fold(
-      (failure) => emit(HomeError(failure.message)),
-      (characters) {
-        chatResult.fold(
-          (failure) => emit(HomeError(failure.message)),
-          (chats) => emit(HomeLoaded(characters: characters, chats: chats)),
-        );
-      },
-    );
+
+    charResult.fold((failure) => emit(HomeError(failure.message)), (
+      characters,
+    ) {
+      chatResult.fold(
+        (failure) => emit(HomeError(failure.message)),
+        (chats) => emit(HomeLoaded(characters: characters, chats: chats)),
+      );
+    });
   }
 
   Future<void> _onSearch(
@@ -90,15 +89,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     emit(HomeLoading());
     final result = await _repository.searchCharacters(event.query);
     final chatResult = await _chatRepository.getAllChats();
-    result.fold(
-      (failure) => emit(HomeError(failure.message)),
-      (characters) {
-        chatResult.fold(
-          (failure) => emit(HomeError(failure.message)),
-          (chats) => emit(HomeLoaded(characters: characters, chats: chats)),
-        );
-      },
-    );
+    result.fold((failure) => emit(HomeError(failure.message)), (characters) {
+      chatResult.fold(
+        (failure) => emit(HomeError(failure.message)),
+        (chats) => emit(HomeLoaded(characters: characters, chats: chats)),
+      );
+    });
   }
 
   Future<void> _onDelete(DeleteCharacter event, Emitter<HomeState> emit) async {

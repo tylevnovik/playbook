@@ -40,7 +40,9 @@ abstract class CharacterEditState extends Equatable {
 }
 
 class CharacterEditInitial extends CharacterEditState {}
+
 class CharacterEditLoading extends CharacterEditState {}
+
 class CharacterEditLoaded extends CharacterEditState {
   final Character? character;
   CharacterEditLoaded(this.character);
@@ -48,7 +50,9 @@ class CharacterEditLoaded extends CharacterEditState {
   @override
   List<Object?> get props => [character];
 }
+
 class CharacterEditSaved extends CharacterEditState {}
+
 class CharacterEditError extends CharacterEditState {
   final String message;
   CharacterEditError(this.message);
@@ -67,7 +71,10 @@ class CharacterEditBloc extends Bloc<CharacterEditEvent, CharacterEditState> {
     on<ImportCharacterJson>(_onImport);
   }
 
-  Future<void> _onLoad(LoadCharacterForEdit event, Emitter<CharacterEditState> emit) async {
+  Future<void> _onLoad(
+    LoadCharacterForEdit event,
+    Emitter<CharacterEditState> emit,
+  ) async {
     emit(CharacterEditLoading());
     final result = await _repository.getCharacter(event.id);
     result.fold(
@@ -76,7 +83,10 @@ class CharacterEditBloc extends Bloc<CharacterEditEvent, CharacterEditState> {
     );
   }
 
-  Future<void> _onSave(SaveCharacter event, Emitter<CharacterEditState> emit) async {
+  Future<void> _onSave(
+    SaveCharacter event,
+    Emitter<CharacterEditState> emit,
+  ) async {
     emit(CharacterEditLoading());
     final result = event.character.id.isEmpty
         ? await _repository.createCharacter(event.character)
@@ -87,7 +97,10 @@ class CharacterEditBloc extends Bloc<CharacterEditEvent, CharacterEditState> {
     );
   }
 
-  Future<void> _onImport(ImportCharacterJson event, Emitter<CharacterEditState> emit) async {
+  Future<void> _onImport(
+    ImportCharacterJson event,
+    Emitter<CharacterEditState> emit,
+  ) async {
     emit(CharacterEditLoading());
     final result = await _repository.importCharacter(event.json);
     result.fold(

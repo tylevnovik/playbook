@@ -117,7 +117,8 @@ class DesktopScaffold extends StatelessWidget {
                 label: Text(loc.get('settings')),
               ),
             ],
-          ),          VerticalDivider(
+          ),
+          VerticalDivider(
             thickness: 1,
             width: 1,
             color: theme.colorScheme.outlineVariant,

@@ -42,9 +42,9 @@ class ImportSelectedEntitiesEvent extends ExtractorEvent {
 
   @override
   List<Object?> get props => [
-        characters,
-        entries,
-        destinationWorldBookId,
-        newWorldBookName,
-      ];
+    characters,
+    entries,
+    destinationWorldBookId,
+    newWorldBookName,
+  ];
 }

@@ -22,7 +22,8 @@ class PlaybookApp extends StatelessWidget {
       providers: [
         BlocProvider(
           create: (_) =>
-              HomeBloc(getIt<CharacterRepository>(), getIt<ChatRepository>())..add(LoadCharacters()),
+              HomeBloc(getIt<CharacterRepository>(), getIt<ChatRepository>())
+                ..add(LoadCharacters()),
         ),
         BlocProvider(
           create: (_) =>

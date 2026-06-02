@@ -26,7 +26,7 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final _textController = TextEditingController();
-  
+
   String? _selectedChatId;
   String? _destinationWorldBookId;
   final _newWorldBookNameController = TextEditingController();
@@ -93,20 +93,35 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
     _selectedEntries.clear();
   }
 
-  void _setupExtractedControllers(List<Map<String, String>> chars, List<Map<String, dynamic>> entries) {
+  void _setupExtractedControllers(
+    List<Map<String, String>> chars,
+    List<Map<String, dynamic>> entries,
+  ) {
     _disposeExtractedControllers();
 
     for (final char in chars) {
       _charNameControllers.add(TextEditingController(text: char['name'] ?? ''));
-      _charDescControllers.add(TextEditingController(text: char['description'] ?? ''));
-      _charGreetingControllers.add(TextEditingController(text: char['greeting'] ?? ''));
+      _charDescControllers.add(
+        TextEditingController(text: char['description'] ?? ''),
+      );
+      _charGreetingControllers.add(
+        TextEditingController(text: char['greeting'] ?? ''),
+      );
       _selectedCharacters.add(true);
     }
 
     for (final entry in entries) {
-      _entryNameControllers.add(TextEditingController(text: entry['name'] ?? ''));
-      _entryKeywordsControllers.add(TextEditingController(text: (entry['keywords'] as List<dynamic>?)?.join(', ') ?? ''));
-      _entryContentControllers.add(TextEditingController(text: entry['content'] ?? ''));
+      _entryNameControllers.add(
+        TextEditingController(text: entry['name'] ?? ''),
+      );
+      _entryKeywordsControllers.add(
+        TextEditingController(
+          text: (entry['keywords'] as List<dynamic>?)?.join(', ') ?? '',
+        ),
+      );
+      _entryContentControllers.add(
+        TextEditingController(text: entry['content'] ?? ''),
+      );
       _entryCategories.add(entry['category'] ?? 'general');
       _selectedEntries.add(true);
     }
@@ -128,8 +143,12 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
       child: BlocConsumer<ExtractorBloc, ExtractorState>(
         listener: (context, state) {
           if (state.status == ExtractorStatus.success) {
-            _setupExtractedControllers(state.extractedCharacters, state.extractedEntries);
-            if (state.worldBooks.isNotEmpty && _destinationWorldBookId == null) {
+            _setupExtractedControllers(
+              state.extractedCharacters,
+              state.extractedEntries,
+            );
+            if (state.worldBooks.isNotEmpty &&
+                _destinationWorldBookId == null) {
               _destinationWorldBookId = state.worldBooks.first.id;
             }
           } else if (state.status == ExtractorStatus.importSuccess) {
@@ -140,7 +159,8 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
               ),
             );
             _disposeExtractedControllers();
-          } else if (state.status == ExtractorStatus.error && state.errorMessage != null) {
+          } else if (state.status == ExtractorStatus.error &&
+              state.errorMessage != null) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(state.errorMessage!),
@@ -162,42 +182,44 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                 ],
               ),
             ),
-            body: state.status == ExtractorStatus.loading && state.extractedCharacters.isEmpty
+            body:
+                state.status == ExtractorStatus.loading &&
+                    state.extractedCharacters.isEmpty
                 ? _buildLoadingScreen(theme, state)
                 : isDesktop
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            flex: 4,
-                            child: _buildInputPanel(context, state, theme),
-                          ),
-                          VerticalDivider(
-                            width: 1,
-                            thickness: 1,
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                          Expanded(
-                            flex: 6,
-                            child: _buildResultPanel(context, state, theme),
-                          ),
-                        ],
-                      )
-                    : SingleChildScrollView(
-                        child: Column(
-                          children: [
-                            SizedBox(
-                              height: 450,
-                              child: _buildInputPanel(context, state, theme),
-                            ),
-                            const Divider(height: 1),
-                            SizedBox(
-                              height: 600,
-                              child: _buildResultPanel(context, state, theme),
-                            ),
-                          ],
-                        ),
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 4,
+                        child: _buildInputPanel(context, state, theme),
                       ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                      Expanded(
+                        flex: 6,
+                        child: _buildResultPanel(context, state, theme),
+                      ),
+                    ],
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 450,
+                          child: _buildInputPanel(context, state, theme),
+                        ),
+                        const Divider(height: 1),
+                        SizedBox(
+                          height: 600,
+                          child: _buildResultPanel(context, state, theme),
+                        ),
+                      ],
+                    ),
+                  ),
           );
         },
       ),
@@ -216,9 +238,7 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
               color: theme.colorScheme.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: const Center(
-              child: CircularProgressIndicator(),
-            ),
+            child: const Center(child: CircularProgressIndicator()),
           ),
           const SizedBox(height: 24),
           Text(
@@ -241,7 +261,11 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
     );
   }
 
-  Widget _buildInputPanel(BuildContext context, ExtractorState state, ThemeData theme) {
+  Widget _buildInputPanel(
+    BuildContext context,
+    ExtractorState state,
+    ThemeData theme,
+  ) {
     return Card(
       margin: const EdgeInsets.all(16),
       elevation: 0,
@@ -280,13 +304,13 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                 onPressed: () {
                   if (_tabController.index == 0) {
                     context.read<ExtractorBloc>().add(
-                          ExtractFromTextEvent(_textController.text),
-                        );
+                      ExtractFromTextEvent(_textController.text),
+                    );
                   } else {
                     if (_selectedChatId != null) {
                       context.read<ExtractorBloc>().add(
-                            ExtractFromChatEvent(_selectedChatId!),
-                          );
+                        ExtractFromChatEvent(_selectedChatId!),
+                      );
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('请先选择一个聊天会话')),
@@ -330,8 +354,13 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
             expands: true,
             textAlignVertical: TextAlignVertical.top,
             decoration: InputDecoration(
-              hintText: '例：在阿瓦隆大陆上，魔法是依赖星能的。星能分为赤、碧、金三色，分别由不同神祇执掌...\n阿斯蒙德是一名身披黑色长袍的亡灵巫师，生性孤僻且热爱研究古籍...',
-              hintStyle: TextStyle(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+              hintText:
+                  '例：在阿瓦隆大陆上，魔法是依赖星能的。星能分为赤、碧、金三色，分别由不同神祇执掌...\n阿斯蒙德是一名身披黑色长袍的亡灵巫师，生性孤僻且热爱研究古籍...',
+              hintStyle: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.5,
+                ),
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -350,7 +379,11 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.chat_bubble_outline, size: 48, color: theme.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.chat_bubble_outline,
+              size: 48,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: 16),
             const Text('暂无历史会话记录'),
           ],
@@ -358,7 +391,9 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
       );
     }
 
-    final selectedChat = state.chats.firstWhereOrNull((c) => c.id == _selectedChatId);
+    final selectedChat = state.chats.firstWhereOrNull(
+      (c) => c.id == _selectedChatId,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,10 +409,11 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
           initialValue: _selectedChatId,
           hint: const Text('选择会话...'),
           decoration: InputDecoration(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 8,
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           ),
           items: state.chats.map((chat) {
             final chatChars = state.allCharacters
@@ -392,10 +428,7 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
             }
             return DropdownMenuItem(
               value: chat.id,
-              child: Text(
-                chatTitle,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(chatTitle, overflow: TextOverflow.ellipsis),
             );
           }).toList(),
           onChanged: (val) {
@@ -408,7 +441,9 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
         if (selectedChat != null) ...[
           Text(
             '会话摘要与背景：',
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 6),
           Container(
@@ -426,18 +461,19 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
             ),
           ),
         ] else
-          const Expanded(
-            child: Center(
-              child: Text('选择一个会话以预览其属性'),
-            ),
-          ),
+          const Expanded(child: Center(child: Text('选择一个会话以预览其属性'))),
       ],
     );
   }
 
-  Widget _buildResultPanel(BuildContext context, ExtractorState state, ThemeData theme) {
+  Widget _buildResultPanel(
+    BuildContext context,
+    ExtractorState state,
+    ThemeData theme,
+  ) {
     if (state.status == ExtractorStatus.initial ||
-        (state.status == ExtractorStatus.loading && state.extractedCharacters.isEmpty)) {
+        (state.status == ExtractorStatus.loading &&
+            state.extractedCharacters.isEmpty)) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -465,7 +501,9 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
             Text(
               '在左侧配置提取源，点击“开始分析提取”后此处将显示分析结果',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.7,
+                ),
               ),
             ),
           ],
@@ -474,9 +512,7 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
     }
 
     if (state.extractedCharacters.isEmpty && state.extractedEntries.isEmpty) {
-      return const Center(
-        child: Text('没有检测到任何设定或角色，请尝试更换输入文本。'),
-      );
+      return const Center(child: Text('没有检测到任何设定或角色，请尝试更换输入文本。'));
     }
 
     return Column(
@@ -489,7 +525,9 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
               if (_charNameControllers.isNotEmpty) ...[
                 Text(
                   'AI 识别的角色卡设定',
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 ...List.generate(_charNameControllers.length, (idx) {
@@ -511,7 +549,10 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                         children: [
                           CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('导入此角色卡', style: TextStyle(fontWeight: FontWeight.bold)),
+                            title: const Text(
+                              '导入此角色卡',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
                             value: _selectedCharacters[idx],
                             onChanged: (val) {
                               setState(() {
@@ -522,18 +563,24 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                           const Divider(),
                           TextField(
                             controller: _charNameControllers[idx],
-                            decoration: const InputDecoration(labelText: '角色名称'),
+                            decoration: const InputDecoration(
+                              labelText: '角色名称',
+                            ),
                           ),
                           const SizedBox(height: 8),
                           TextField(
                             controller: _charDescControllers[idx],
                             maxLines: 3,
-                            decoration: const InputDecoration(labelText: '性格背景人设描述'),
+                            decoration: const InputDecoration(
+                              labelText: '性格背景人设描述',
+                            ),
                           ),
                           const SizedBox(height: 8),
                           TextField(
                             controller: _charGreetingControllers[idx],
-                            decoration: const InputDecoration(labelText: '初始开场白'),
+                            decoration: const InputDecoration(
+                              labelText: '初始开场白',
+                            ),
                           ),
                         ],
                       ),
@@ -548,7 +595,9 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
               if (_entryNameControllers.isNotEmpty) ...[
                 Text(
                   'AI 识别的世界观百科条目',
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 ...List.generate(_entryNameControllers.length, (idx) {
@@ -570,7 +619,10 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                         children: [
                           CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('导入此词条', style: TextStyle(fontWeight: FontWeight.bold)),
+                            title: const Text(
+                              '导入此词条',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
                             value: _selectedEntries[idx],
                             onChanged: (val) {
                               setState(() {
@@ -581,7 +633,9 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                           const Divider(),
                           TextField(
                             controller: _entryNameControllers[idx],
-                            decoration: const InputDecoration(labelText: '词条名称'),
+                            decoration: const InputDecoration(
+                              labelText: '词条名称',
+                            ),
                           ),
                           const SizedBox(height: 8),
                           TextField(
@@ -595,17 +649,33 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                           TextField(
                             controller: _entryContentControllers[idx],
                             maxLines: 4,
-                            decoration: const InputDecoration(labelText: '设定百科详情'),
+                            decoration: const InputDecoration(
+                              labelText: '设定百科详情',
+                            ),
                           ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
                             initialValue: _entryCategories[idx],
-                            decoration: const InputDecoration(labelText: '设定分类'),
+                            decoration: const InputDecoration(
+                              labelText: '设定分类',
+                            ),
                             items: const [
-                              DropdownMenuItem(value: 'general', child: Text('常规设定')),
-                              DropdownMenuItem(value: 'character', child: Text('角色状态')),
-                              DropdownMenuItem(value: 'location', child: Text('地点环境')),
-                              DropdownMenuItem(value: 'event', child: Text('事件伏笔')),
+                              DropdownMenuItem(
+                                value: 'general',
+                                child: Text('常规设定'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'character',
+                                child: Text('角色状态'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'location',
+                                child: Text('地点环境'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'event',
+                                child: Text('事件伏笔'),
+                              ),
                             ],
                             onChanged: (val) {
                               if (val != null) {
@@ -629,7 +699,11 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
     );
   }
 
-  Widget _buildImportOptionsFooter(BuildContext context, ExtractorState state, ThemeData theme) {
+  Widget _buildImportOptionsFooter(
+    BuildContext context,
+    ExtractorState state,
+    ThemeData theme,
+  ) {
     final hasSelectedEntries = _selectedEntries.contains(true);
     final hasSelectedChars = _selectedCharacters.contains(true);
 
@@ -638,11 +712,11 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainer,
-          border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
         ),
-        child: const Center(
-          child: Text('请先勾选需要导入的角色或世界观条目'),
-        ),
+        child: const Center(child: Text('请先勾选需要导入的角色或世界观条目')),
       );
     }
 
@@ -650,7 +724,9 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainer,
-        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+        border: Border(
+          top: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -714,8 +790,7 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                 final List<Map<String, dynamic>> finalEntries = [];
                 for (int i = 0; i < _entryNameControllers.length; i++) {
                   if (_selectedEntries[i]) {
-                    final kwList = _entryKeywordsControllers[i]
-                        .text
+                    final kwList = _entryKeywordsControllers[i].text
                         .split(',')
                         .map((k) => k.trim())
                         .where((k) => k.isNotEmpty)
@@ -730,32 +805,38 @@ class _WorldviewExtractorPageState extends State<WorldviewExtractorPage>
                   }
                 }
 
-                final destinationBookName = _createNewWorldBook 
+                final destinationBookName = _createNewWorldBook
                     ? _newWorldBookNameController.text.trim()
                     : null;
 
-                if (_createNewWorldBook && (destinationBookName == null || destinationBookName.isEmpty)) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('请输入新建世界书名称')),
-                  );
+                if (_createNewWorldBook &&
+                    (destinationBookName == null ||
+                        destinationBookName.isEmpty)) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('请输入新建世界书名称')));
                   return;
                 }
 
-                if (!_createNewWorldBook && hasSelectedEntries && _destinationWorldBookId == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('请选择已有世界书进行导入')),
-                  );
+                if (!_createNewWorldBook &&
+                    hasSelectedEntries &&
+                    _destinationWorldBookId == null) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('请选择已有世界书进行导入')));
                   return;
                 }
 
                 context.read<ExtractorBloc>().add(
-                      ImportSelectedEntitiesEvent(
-                        characters: finalChars,
-                        entries: finalEntries,
-                        destinationWorldBookId: _createNewWorldBook ? null : _destinationWorldBookId,
-                        newWorldBookName: destinationBookName,
-                      ),
-                    );
+                  ImportSelectedEntitiesEvent(
+                    characters: finalChars,
+                    entries: finalEntries,
+                    destinationWorldBookId: _createNewWorldBook
+                        ? null
+                        : _destinationWorldBookId,
+                    newWorldBookName: destinationBookName,
+                  ),
+                );
               },
               icon: const Icon(Icons.file_download_outlined),
               label: const Text('导入所选角色与设定百科'),

@@ -44,19 +44,20 @@ class ExtractorState extends Equatable {
       extractedCharacters: extractedCharacters ?? this.extractedCharacters,
       extractedEntries: extractedEntries ?? this.extractedEntries,
       errorMessage: errorMessage ?? this.errorMessage,
-      extractionProgressMessage: extractionProgressMessage ?? this.extractionProgressMessage,
+      extractionProgressMessage:
+          extractionProgressMessage ?? this.extractionProgressMessage,
     );
   }
 
   @override
   List<Object?> get props => [
-        status,
-        worldBooks,
-        chats,
-        allCharacters,
-        extractedCharacters,
-        extractedEntries,
-        errorMessage,
-        extractionProgressMessage,
-      ];
+    status,
+    worldBooks,
+    chats,
+    allCharacters,
+    extractedCharacters,
+    extractedEntries,
+    errorMessage,
+    extractionProgressMessage,
+  ];
 }

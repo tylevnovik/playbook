@@ -46,10 +46,7 @@ class AppRouter {
             path: '/chat/:chatId',
             builder: (context, state) {
               final chatId = state.pathParameters['chatId']!;
-              return ChatPage(
-                key: ValueKey(chatId),
-                chatId: chatId,
-              );
+              return ChatPage(key: ValueKey(chatId), chatId: chatId);
             },
           ),
           GoRoute(
