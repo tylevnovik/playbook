@@ -3,6 +3,7 @@ import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/chat.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/persona.dart';
+import '../../../../domain/entities/quick_reply.dart';
 import '../../../../domain/entities/world_book.dart';
 import '../../../../domain/entities/story_state.dart';
 
@@ -26,6 +27,7 @@ class ChatLoaded extends ChatState {
   final String? currentLeafMessageId;
   final List<StoryState> storyStates;
   final List<UserPersona> personas;
+  final List<QuickReply> quickReplies;
   final String defaultPersonaId;
   final String username;
   final bool isSending;
@@ -42,6 +44,7 @@ class ChatLoaded extends ChatState {
     this.currentLeafMessageId,
     this.storyStates = const [],
     this.personas = const [],
+    this.quickReplies = const [],
     this.defaultPersonaId = UserPersona.defaultPersonaId,
     this.username = 'User',
     this.isSending = false,
@@ -59,6 +62,7 @@ class ChatLoaded extends ChatState {
     String? currentLeafMessageId,
     List<StoryState>? storyStates,
     List<UserPersona>? personas,
+    List<QuickReply>? quickReplies,
     String? defaultPersonaId,
     String? username,
     bool? isSending,
@@ -78,6 +82,7 @@ class ChatLoaded extends ChatState {
       currentLeafMessageId: currentLeafMessageId ?? this.currentLeafMessageId,
       storyStates: storyStates ?? this.storyStates,
       personas: personas ?? this.personas,
+      quickReplies: quickReplies ?? this.quickReplies,
       defaultPersonaId: defaultPersonaId ?? this.defaultPersonaId,
       username: username ?? this.username,
       isSending: isSending ?? this.isSending,
@@ -99,6 +104,7 @@ class ChatLoaded extends ChatState {
     currentLeafMessageId,
     storyStates,
     personas,
+    quickReplies,
     defaultPersonaId,
     username,
     isSending,

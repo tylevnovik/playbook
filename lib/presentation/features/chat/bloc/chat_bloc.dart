@@ -4,6 +4,7 @@ import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/chat.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/persona.dart';
+import '../../../../domain/entities/quick_reply.dart';
 import '../../../../domain/entities/world_book.dart';
 import '../../../../domain/entities/story_state.dart';
 import '../../../../domain/repositories/world_book_repository.dart';
@@ -109,6 +110,11 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           (_) => <UserPersona>[],
           (list) => list,
         );
+        final quickRepliesResult = await settingsRepository.getQuickReplies();
+        final quickReplies = quickRepliesResult.fold(
+          (_) => <QuickReply>[],
+          (list) => list,
+        );
         final defaultPersonaResult = await settingsRepository
             .getDefaultPersona();
         final defaultPersona = defaultPersonaResult.fold(
@@ -151,6 +157,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
                   : null,
               storyStates: storyStates,
               personas: personas,
+              quickReplies: quickReplies,
               defaultPersonaId: defaultPersonaId,
               username: defaultPersona.name,
             ),

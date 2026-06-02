@@ -246,6 +246,16 @@ class AppLocalizations {
       'importPromptPresetFailed': '导入 Prompt 预设失败',
       'exportPromptPresetSuccess': 'Prompt 预设导出成功。',
       'exportPromptPresetFailed': '导出 Prompt 预设失败',
+      'quickReplies': '快捷回复',
+      'quickRepliesTitle': '快捷回复与变量',
+      'quickRepliesHelp': '在聊天输入框中快速插入常用指令；插入后仍可编辑再发送。',
+      'addQuickReply': '新增快捷回复',
+      'customQuickReply': '自定义快捷回复',
+      'quickReplyName': '名称',
+      'quickReplyContent': '内容',
+      'quickReplyVariablesHelp':
+          '可用变量：{{user}}、{{char}}、{{characters}}、{{date}}、{{time}}',
+      'duplicateQuickReply': '复制',
       'copySuffix': '副本',
       'promptPresetVariables':
           '可用变量：{base_system_prompt}, {preset_system_prompt}, {character_section}, {character_instructions_section}, {user}, {user_description}, {speaker}, {message}。',
@@ -618,6 +628,17 @@ class AppLocalizations {
       'importPromptPresetFailed': 'Failed to import prompt preset',
       'exportPromptPresetSuccess': 'Prompt preset exported successfully.',
       'exportPromptPresetFailed': 'Failed to export prompt preset',
+      'quickReplies': 'Quick Replies',
+      'quickRepliesTitle': 'Quick Replies & Variables',
+      'quickRepliesHelp':
+          'Insert reusable instructions into chat input; you can still edit before sending.',
+      'addQuickReply': 'Add Quick Reply',
+      'customQuickReply': 'Custom Quick Reply',
+      'quickReplyName': 'Name',
+      'quickReplyContent': 'Content',
+      'quickReplyVariablesHelp':
+          'Variables: {{user}}, {{char}}, {{characters}}, {{date}}, {{time}}',
+      'duplicateQuickReply': 'Duplicate',
       'copySuffix': 'Copy',
       'promptPresetVariables':
           'Variables: {base_system_prompt}, {preset_system_prompt}, {character_section}, {character_instructions_section}, {user}, {user_description}, {speaker}, {message}.',

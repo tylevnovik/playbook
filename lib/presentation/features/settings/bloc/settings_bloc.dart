@@ -7,6 +7,7 @@ import '../../../../data/services/api_diagnostics_service.dart';
 import '../../../../domain/entities/llm_config.dart';
 import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/prompt_preset.dart';
+import '../../../../domain/entities/quick_reply.dart';
 import '../../../../domain/repositories/settings_repository.dart';
 
 abstract class SettingsEvent extends Equatable {
@@ -152,6 +153,33 @@ class SetDefaultPromptPreset extends SettingsEvent {
   List<Object?> get props => [id];
 }
 
+class SaveQuickReply extends SettingsEvent {
+  final QuickReply reply;
+
+  SaveQuickReply(this.reply);
+
+  @override
+  List<Object?> get props => [reply];
+}
+
+class AddQuickReply extends SettingsEvent {
+  final QuickReply reply;
+
+  AddQuickReply(this.reply);
+
+  @override
+  List<Object?> get props => [reply];
+}
+
+class DeleteQuickReply extends SettingsEvent {
+  final String id;
+
+  DeleteQuickReply(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}
+
 abstract class SettingsState extends Equatable {
   @override
   List<Object?> get props => [];
@@ -220,6 +248,7 @@ class SettingsLoaded extends SettingsState {
   final String defaultPersonaId;
   final List<PromptPreset> promptPresets;
   final String defaultPromptPresetId;
+  final List<QuickReply> quickReplies;
   final Map<String, ProviderDiagnostics> diagnostics;
 
   SettingsLoaded({
@@ -230,6 +259,7 @@ class SettingsLoaded extends SettingsState {
     required this.defaultPersonaId,
     required this.promptPresets,
     required this.defaultPromptPresetId,
+    required this.quickReplies,
     this.diagnostics = const {},
   });
 
@@ -248,6 +278,7 @@ class SettingsLoaded extends SettingsState {
     String? defaultPersonaId,
     List<PromptPreset>? promptPresets,
     String? defaultPromptPresetId,
+    List<QuickReply>? quickReplies,
     Map<String, ProviderDiagnostics>? diagnostics,
   }) {
     return SettingsLoaded(
@@ -260,6 +291,7 @@ class SettingsLoaded extends SettingsState {
       promptPresets: promptPresets ?? this.promptPresets,
       defaultPromptPresetId:
           defaultPromptPresetId ?? this.defaultPromptPresetId,
+      quickReplies: quickReplies ?? this.quickReplies,
       diagnostics: diagnostics ?? this.diagnostics,
     );
   }
@@ -273,6 +305,7 @@ class SettingsLoaded extends SettingsState {
     defaultPersonaId,
     promptPresets,
     defaultPromptPresetId,
+    quickReplies,
     diagnostics,
   ];
 }
@@ -309,6 +342,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<AddPromptPreset>(_onAddPromptPreset);
     on<DeletePromptPreset>(_onDeletePromptPreset);
     on<SetDefaultPromptPreset>(_onSetDefaultPromptPreset);
+    on<SaveQuickReply>(_onSaveQuickReply);
+    on<AddQuickReply>(_onAddQuickReply);
+    on<DeleteQuickReply>(_onDeleteQuickReply);
   }
 
   Future<void> _onLoadSettings(
@@ -328,6 +364,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final promptPresetsResult = await _repository.getPromptPresets();
     final defaultPromptPresetIdResult = await _repository
         .getDefaultPromptPresetId();
+    final quickRepliesResult = await _repository.getQuickReplies();
 
     final failure =
         valuesResult.$1 ??
@@ -336,7 +373,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         personasResult.fold((f) => f, (_) => null) ??
         defaultPersonaIdResult.fold((f) => f, (_) => null) ??
         promptPresetsResult.fold((f) => f, (_) => null) ??
-        defaultPromptPresetIdResult.fold((f) => f, (_) => null);
+        defaultPromptPresetIdResult.fold((f) => f, (_) => null) ??
+        quickRepliesResult.fold((f) => f, (_) => null);
     if (failure != null) {
       emit(SettingsError(failure.message));
       return;
@@ -361,6 +399,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final defaultPromptPresetId = defaultPromptPresetIdResult.getOrElse(
       () => PromptPreset.defaultPresetId,
     );
+    final quickReplies = quickRepliesResult.getOrElse(
+      QuickReply.builtInReplies,
+    );
 
     emit(
       SettingsLoaded(
@@ -371,6 +412,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         defaultPersonaId: defaultPersonaId,
         promptPresets: promptPresets,
         defaultPromptPresetId: defaultPromptPresetId,
+        quickReplies: quickReplies,
         diagnostics: previousDiagnostics,
       ),
     );
@@ -740,6 +782,57 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final result = await _repository.setDefaultPromptPresetId(event.id);
     result.fold((failure) => emit(SettingsError(failure.message)), (_) {
       emit(current.copyWith(defaultPromptPresetId: event.id));
+    });
+  }
+
+  Future<void> _onSaveQuickReply(
+    SaveQuickReply event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    if (event.reply.isBuiltIn) return;
+
+    final replies = current.quickReplies.map((reply) {
+      return reply.id == event.reply.id ? event.reply : reply;
+    }).toList();
+    final result = await _repository.saveQuickReplies(replies);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(quickReplies: replies));
+    });
+  }
+
+  Future<void> _onAddQuickReply(
+    AddQuickReply event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final replies = [...current.quickReplies, event.reply];
+    final result = await _repository.saveQuickReplies(replies);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(quickReplies: replies));
+    });
+  }
+
+  Future<void> _onDeleteQuickReply(
+    DeleteQuickReply event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    final target = current.quickReplies
+        .where((reply) => reply.id == event.id)
+        .firstOrNull;
+    if (target == null || target.isBuiltIn) return;
+
+    final replies = current.quickReplies
+        .where((reply) => reply.id != event.id)
+        .toList();
+    final result = await _repository.saveQuickReplies(replies);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(quickReplies: replies));
     });
   }
 

@@ -354,8 +354,10 @@ class _ChatPageState extends State<ChatPage> {
             _buildDirectorControls(context, state),
             ChatInput(
               isSending: state.isSending,
+              chatCharacters: state.characters,
               allAvailableCharacters: state.allAvailableCharacters,
               personas: state.personas,
+              quickReplies: state.quickReplies,
               defaultPersonaId: state.defaultPersonaId,
               username: state.username,
               onSend: (text, attachments, senderId) {
@@ -524,8 +526,10 @@ class _ChatPageState extends State<ChatPage> {
                   _buildDirectorControls(context, state),
                   ChatInput(
                     isSending: state.isSending,
+                    chatCharacters: state.characters,
                     allAvailableCharacters: state.allAvailableCharacters,
                     personas: state.personas,
+                    quickReplies: state.quickReplies,
                     defaultPersonaId: state.defaultPersonaId,
                     username: state.username,
                     onSend: (text, attachments, senderId) {

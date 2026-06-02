@@ -87,3 +87,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add session drawer controls for activation mode and disabled group members.
 - [x] Add focused prompt tests and run verification.
 - [x] Commit this group chat scheduling batch before continuing the roadmap.
+
+## Batch 11: Quick Replies and Variables
+
+- [x] Add Quick Reply entities, settings persistence, and built-in examples.
+- [x] Add settings UI for creating, editing, duplicating, and deleting quick replies.
+- [x] Add a chat input quick-reply picker with variable expansion.
+- [x] Add focused quick-reply tests and run verification.
+- [ ] Commit this quick reply batch before continuing the roadmap.

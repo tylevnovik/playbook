@@ -5,17 +5,21 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:collection/collection.dart';
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/utils/quick_reply_variable_expander.dart';
 import '../../../../core/utils/slash_command_parser.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/persona.dart';
+import '../../../../domain/entities/quick_reply.dart';
 import '../../../common/widgets/adaptive_image.dart';
 
 class ChatInput extends StatefulWidget {
   final Function(String, List<MessageAttachment>, String?) onSend;
   final bool isSending;
+  final List<Character> chatCharacters;
   final List<Character> allAvailableCharacters;
   final List<UserPersona> personas;
+  final List<QuickReply> quickReplies;
   final String defaultPersonaId;
   final String username;
 
@@ -23,8 +27,10 @@ class ChatInput extends StatefulWidget {
     super.key,
     required this.onSend,
     this.isSending = false,
+    this.chatCharacters = const [],
     this.allAvailableCharacters = const [],
     this.personas = const [],
+    this.quickReplies = const [],
     this.defaultPersonaId = UserPersona.defaultPersonaId,
     this.username = 'User',
   });
@@ -355,6 +361,116 @@ class _ChatInputState extends State<ChatInput> {
     );
   }
 
+  void _showQuickReplyPicker(BuildContext context) {
+    final theme = Theme.of(context);
+    final loc = AppLocalizations.of(context)!;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.5,
+          minChildSize: 0.35,
+          maxChildSize: 0.85,
+          builder: (context, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.4,
+                      ),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        loc.get('quickReplies'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView.builder(
+                      controller: scrollController,
+                      itemCount: widget.quickReplies.length,
+                      itemBuilder: (context, index) {
+                        final reply = widget.quickReplies[index];
+                        final preview = QuickReplyVariableExpander.expand(
+                          reply.content,
+                          username: widget.username,
+                          characters: widget.chatCharacters,
+                        );
+                        return ListTile(
+                          leading: Icon(
+                            reply.isBuiltIn
+                                ? Icons.bolt_outlined
+                                : Icons.forum_outlined,
+                          ),
+                          title: Text(reply.title),
+                          subtitle: Text(
+                            preview,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () {
+                            Navigator.pop(context);
+                            _insertQuickReply(reply);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _insertQuickReply(QuickReply reply) {
+    final expanded = QuickReplyVariableExpander.expand(
+      reply.content,
+      username: widget.username,
+      characters: widget.chatCharacters,
+    );
+    final current = _controller.text;
+    final selection = _controller.selection;
+    final start = selection.isValid ? selection.start : current.length;
+    final end = selection.isValid ? selection.end : current.length;
+    final prefix = current.substring(0, start);
+    final suffix = current.substring(end);
+    final spacer = prefix.isEmpty || prefix.endsWith('\n') ? '' : '\n';
+    final inserted = '$prefix$spacer$expanded$suffix';
+    final cursor = (prefix + spacer + expanded).length;
+    _controller.value = TextEditingValue(
+      text: inserted,
+      selection: TextSelection.collapsed(offset: cursor),
+    );
+    _focusNode.requestFocus();
+  }
+
   Widget _buildIdentityTile({
     required String title,
     required String subtitle,
@@ -545,6 +661,13 @@ class _ChatInputState extends State<ChatInput> {
                 ),
               ),
               const SizedBox(width: 4),
+              IconButton(
+                icon: const Icon(Icons.bolt_outlined),
+                tooltip: loc.get('quickReplies'),
+                onPressed: widget.isSending || widget.quickReplies.isEmpty
+                    ? null
+                    : () => _showQuickReplyPicker(context),
+              ),
               IconButton(
                 icon: const Icon(Icons.add_photo_alternate_outlined),
                 tooltip: loc.get('attachImage'),

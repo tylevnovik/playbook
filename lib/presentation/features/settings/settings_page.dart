@@ -16,6 +16,7 @@ import 'widgets/theme_section.dart';
 import 'widgets/data_section.dart';
 import 'widgets/persona_section.dart';
 import 'widgets/prompt_preset_section.dart';
+import 'widgets/quick_reply_section.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -330,6 +331,19 @@ class SettingsPage extends StatelessWidget {
           },
           onExportPreset: (preset) => _exportPromptPreset(context, preset),
           onImportPreset: () => _importPromptPreset(context),
+        ),
+        const SizedBox(height: 16),
+        QuickReplySection(
+          quickReplies: state.quickReplies,
+          onSaveReply: (reply) {
+            bloc.add(SaveQuickReply(reply));
+          },
+          onAddReply: (reply) {
+            bloc.add(AddQuickReply(reply));
+          },
+          onDeleteReply: (id) {
+            bloc.add(DeleteQuickReply(id));
+          },
         ),
         const SizedBox(height: 16),
         PersonaSection(

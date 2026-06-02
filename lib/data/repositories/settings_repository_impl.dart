@@ -6,6 +6,7 @@ import '../../../core/error/failures.dart';
 import '../../../domain/entities/llm_config.dart';
 import '../../../domain/entities/persona.dart';
 import '../../../domain/entities/prompt_preset.dart';
+import '../../../domain/entities/quick_reply.dart';
 import '../../../domain/repositories/settings_repository.dart';
 
 class SettingsRepositoryImpl implements SettingsRepository {
@@ -365,6 +366,33 @@ class SettingsRepositoryImpl implements SettingsRepository {
     return value.trim();
   }
 
+  @override
+  Future<Either<Failure, List<QuickReply>>> getQuickReplies() async {
+    try {
+      return Right(_loadQuickReplies());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> saveQuickReplies(
+    List<QuickReply> replies,
+  ) async {
+    try {
+      final normalized = replies.isEmpty
+          ? QuickReply.builtInReplies()
+          : replies;
+      await _prefs.setString(
+        AppConstants.keyQuickReplies,
+        jsonEncode(normalized.map((reply) => reply.toJson()).toList()),
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
   List<LlmProviderProfile> _loadProfiles() {
     final encoded = _prefs.getString(AppConstants.keyProviderProfiles);
     if (encoded == null || encoded.trim().isEmpty) {
@@ -434,6 +462,26 @@ class SettingsRepositoryImpl implements SettingsRepository {
     if (presets.isEmpty) return builtIns;
 
     final byId = {for (final preset in presets) preset.id: preset};
+    for (final builtIn in builtIns) {
+      byId[builtIn.id] = builtIn;
+    }
+    return byId.values.toList();
+  }
+
+  List<QuickReply> _loadQuickReplies() {
+    final builtIns = QuickReply.builtInReplies();
+    final encoded = _prefs.getString(AppConstants.keyQuickReplies);
+    if (encoded == null || encoded.trim().isEmpty) return builtIns;
+
+    final decoded = jsonDecode(encoded);
+    if (decoded is! List) return builtIns;
+    final replies = decoded
+        .whereType<Map>()
+        .map((item) => QuickReply.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    if (replies.isEmpty) return builtIns;
+
+    final byId = {for (final reply in replies) reply.id: reply};
     for (final builtIn in builtIns) {
       byId[builtIn.id] = builtIn;
     }

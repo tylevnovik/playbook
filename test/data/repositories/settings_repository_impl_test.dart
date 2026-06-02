@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:playbook/core/constants/app_constants.dart';
 import 'package:playbook/data/repositories/settings_repository_impl.dart';
 import 'package:playbook/domain/entities/persona.dart';
+import 'package:playbook/domain/entities/quick_reply.dart';
 
 void main() {
   late SharedPreferences prefs;
@@ -85,5 +86,26 @@ void main() {
       prefs.getString(AppConstants.keyUserDescription),
       customPersona.description,
     );
+  });
+
+  test('quick replies include built-ins and preserve custom replies', () async {
+    const customReply = QuickReply(
+      id: 'quick_custom',
+      title: 'Stage whisper',
+      content: '/dm {{char}} notices a hidden clue.',
+    );
+
+    await repository.saveQuickReplies(const [customReply]);
+
+    final replies = (await repository.getQuickReplies()).getOrElse(
+      () => const [],
+    );
+
+    expect(replies.any((reply) => reply.id == customReply.id), isTrue);
+    expect(
+      replies.any((reply) => reply.id == 'builtin_continue' && reply.isBuiltIn),
+      isTrue,
+    );
+    expect(prefs.getString(AppConstants.keyQuickReplies), isNotNull);
   });
 }

@@ -3,6 +3,7 @@ import '../../core/error/failures.dart';
 import '../entities/llm_config.dart';
 import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
+import '../entities/quick_reply.dart';
 
 abstract class SettingsRepository {
   Future<Either<Failure, String?>> getString(String key);
@@ -32,4 +33,6 @@ abstract class SettingsRepository {
   Future<Either<Failure, String>> getDefaultPromptPresetId();
   Future<Either<Failure, void>> setDefaultPromptPresetId(String id);
   Future<Either<Failure, PromptPreset>> getDefaultPromptPreset();
+  Future<Either<Failure, List<QuickReply>>> getQuickReplies();
+  Future<Either<Failure, void>> saveQuickReplies(List<QuickReply> replies);
 }
