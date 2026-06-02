@@ -83,7 +83,11 @@ void main() {
       );
 
       when(
-        () => mockWorldBookRepository.matchEntries('wb1', any()),
+        () => mockWorldBookRepository.matchEntries(
+          'wb1',
+          any(),
+          scanChunks: any<List<String>>(named: 'scanChunks'),
+        ),
       ).thenAnswer((_) async => Right([worldBookEntry]));
 
       when(
@@ -132,6 +136,79 @@ void main() {
   );
 
   test(
+    'buildPrompt passes recent message chunks to world book matching',
+    () async {
+      final activeCharacter = Character(
+        id: 'char1',
+        name: 'Archivist',
+        avatarPath: '',
+        description: 'Knows the city records.',
+        greeting: 'The records are open.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+
+      when(
+        () => mockWorldBookRepository.matchEntries(
+          'wb1',
+          any(),
+          scanChunks: any<List<String>>(named: 'scanChunks'),
+        ),
+      ).thenAnswer((_) async => const Right([]));
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: activeCharacter,
+        allCharacters: [activeCharacter],
+        worldBookIds: const ['wb1'],
+        messages: [
+          Message(
+            id: 'older',
+            chatId: 'chat1',
+            role: MessageRole.user,
+            content: 'Older clue',
+            createdAt: DateTime.now(),
+          ),
+          Message(
+            id: 'latest',
+            chatId: 'chat1',
+            role: MessageRole.user,
+            content: 'Latest clue',
+            createdAt: DateTime.now(),
+          ),
+        ],
+        config: config,
+      );
+
+      final capturedChunks =
+          verify(
+                () => mockWorldBookRepository.matchEntries(
+                  'wb1',
+                  any(),
+                  scanChunks: captureAny<List<String>>(named: 'scanChunks'),
+                ),
+              ).captured.single
+              as List<String>;
+
+      expect(capturedChunks, ['Latest clue', 'Older clue']);
+    },
+  );
+
+  test(
     'buildPrompt includes player configuration in system prompt when username and userDescription are provided',
     () async {
       final activeCharacter = Character(
@@ -156,7 +233,11 @@ void main() {
       );
 
       when(
-        () => mockWorldBookRepository.matchEntries(any(), any()),
+        () => mockWorldBookRepository.matchEntries(
+          any(),
+          any(),
+          scanChunks: any<List<String>>(named: 'scanChunks'),
+        ),
       ).thenAnswer((_) async => const Right([]));
 
       when(
@@ -503,14 +584,18 @@ void main() {
       );
 
       var matchCallCount = 0;
-      when(() => mockWorldBookRepository.matchEntries('wb1', any())).thenAnswer(
-        (_) async {
-          matchCallCount += 1;
-          return matchCallCount == 1
-              ? Right([worldBookEntry])
-              : const Right(<WorldBookEntry>[]);
-        },
-      );
+      when(
+        () => mockWorldBookRepository.matchEntries(
+          'wb1',
+          any(),
+          scanChunks: any<List<String>>(named: 'scanChunks'),
+        ),
+      ).thenAnswer((_) async {
+        matchCallCount += 1;
+        return matchCallCount == 1
+            ? Right([worldBookEntry])
+            : const Right(<WorldBookEntry>[]);
+      });
       when(
         () => mockStoryStateRepository.getActiveStoryStates(any()),
       ).thenAnswer((_) async => const Right([]));
@@ -619,16 +704,20 @@ void main() {
         updatedAt: DateTime.now(),
       );
 
-      when(() => mockWorldBookRepository.matchEntries('wb1', any())).thenAnswer(
-        (invocation) async {
-          final text = invocation.positionalArguments[1] as String;
-          final entries = <WorldBookEntry>[
-            if (text.contains('harbor')) harborEntry,
-            if (text.contains('moon cipher')) cipherEntry,
-          ];
-          return Right(entries);
-        },
-      );
+      when(
+        () => mockWorldBookRepository.matchEntries(
+          'wb1',
+          any(),
+          scanChunks: any<List<String>>(named: 'scanChunks'),
+        ),
+      ).thenAnswer((invocation) async {
+        final text = invocation.positionalArguments[1] as String;
+        final entries = <WorldBookEntry>[
+          if (text.contains('harbor')) harborEntry,
+          if (text.contains('moon cipher')) cipherEntry,
+        ];
+        return Right(entries);
+      });
       when(
         () => mockStoryStateRepository.getActiveStoryStates(any()),
       ).thenAnswer((_) async => const Right([]));
@@ -708,7 +797,11 @@ void main() {
       );
 
       when(
-        () => mockWorldBookRepository.matchEntries('wb1', any()),
+        () => mockWorldBookRepository.matchEntries(
+          'wb1',
+          any(),
+          scanChunks: any<List<String>>(named: 'scanChunks'),
+        ),
       ).thenAnswer((_) async => Right([beforeEntry, afterEntry]));
       when(
         () => mockStoryStateRepository.getActiveStoryStates(any()),

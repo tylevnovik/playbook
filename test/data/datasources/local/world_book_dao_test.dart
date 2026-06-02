@@ -147,6 +147,59 @@ void main() {
   });
 
   test(
+    'matchEntries respects entry scan depth when chunks are provided',
+    () async {
+      final now = DateTime(2026, 6, 2, 12, 30).toIso8601String();
+      final db = await DatabaseService.database;
+      await db.insert('world_books', {
+        'id': 'wb1',
+        'name': 'City',
+        'description': '',
+        'created_at': now,
+        'updated_at': now,
+      });
+      await db.insert('world_book_entries', {
+        'id': 'depth-one',
+        'world_book_id': 'wb1',
+        'name': 'Shallow Memory',
+        'keywords': jsonEncode(['old clue']),
+        'content': 'Only checks the latest message.',
+        'category': 'event',
+        'priority': 10,
+        'enabled': 1,
+        'metadata': jsonEncode({'scan_depth': 1}),
+        'created_at': now,
+        'updated_at': now,
+      });
+      await db.insert('world_book_entries', {
+        'id': 'depth-two',
+        'world_book_id': 'wb1',
+        'name': 'Deeper Memory',
+        'keywords': jsonEncode(['old clue']),
+        'content': 'Checks the previous message too.',
+        'category': 'event',
+        'priority': 5,
+        'enabled': 1,
+        'metadata': jsonEncode({'scan_depth': 2}),
+        'created_at': now,
+        'updated_at': now,
+      });
+
+      final matches = await dao.matchEntries(
+        'wb1',
+        'Latest scene is quiet. Earlier, the old clue appeared.',
+        scanChunks: const [
+          'Latest scene is quiet.',
+          'Earlier, the old clue appeared.',
+        ],
+      );
+
+      expect(matches.map((entry) => entry['id']), contains('depth-two'));
+      expect(matches.map((entry) => entry['id']), isNot(contains('depth-one')));
+    },
+  );
+
+  test(
     'matchEntries supports whole-word, case-sensitive, and probability gates',
     () async {
       final now = DateTime(2026, 6, 2, 13).toIso8601String();

@@ -169,13 +169,15 @@ class BuildPrompt {
     // driven by changing conversation text. A short lock avoids prefix jitter.
     String? postHistoryWorldContext;
     if (worldBookIds.isNotEmpty) {
-      final recentText = messages.reversed
+      final recentMessageTexts = messages.reversed
           .take(12)
           .map((m) => m.content)
-          .join(' ');
+          .toList();
+      final recentText = recentMessageTexts.join(' ');
       final allMatchedEntries = await _collectWorldBookEntries(
         worldBookIds: worldBookIds,
         seedText: recentText,
+        seedChunks: recentMessageTexts,
       );
 
       final selectedEntries = _selectWorldBookEntries(
@@ -282,6 +284,7 @@ class BuildPrompt {
   Future<List<WorldBookEntry>> _collectWorldBookEntries({
     required List<String> worldBookIds,
     required String seedText,
+    List<String> seedChunks = const [],
   }) async {
     final selected = <String, WorldBookEntry>{};
     var frontierText = seedText;
@@ -294,6 +297,7 @@ class BuildPrompt {
         final entriesResult = await worldBookRepository.matchEntries(
           wbId,
           frontierText,
+          scanChunks: round == 0 ? seedChunks : const [],
         );
         entriesResult.fold(
           (_) => null,

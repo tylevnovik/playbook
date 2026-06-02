@@ -161,10 +161,15 @@ class WorldBookRepositoryImpl implements WorldBookRepository {
   @override
   Future<Either<Failure, List<WorldBookEntry>>> matchEntries(
     String worldBookId,
-    String text,
-  ) async {
+    String text, {
+    List<String> scanChunks = const [],
+  }) async {
     try {
-      final maps = await _dao.matchEntries(worldBookId, text);
+      final maps = await _dao.matchEntries(
+        worldBookId,
+        text,
+        scanChunks: scanChunks,
+      );
       return Right(maps.map(WorldBookEntryModel.fromMap).toList());
     } catch (e) {
       return Left(DatabaseFailure(e.toString()));

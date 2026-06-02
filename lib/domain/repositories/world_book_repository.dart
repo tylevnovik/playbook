@@ -14,8 +14,9 @@ abstract class WorldBookRepository {
   Future<Either<Failure, void>> deleteEntry(String entryId);
   Future<Either<Failure, List<WorldBookEntry>>> matchEntries(
     String worldBookId,
-    String text,
-  );
+    String text, {
+    List<String> scanChunks = const [],
+  });
   Future<Either<Failure, String>> exportWorldBook(String id);
   Future<Either<Failure, WorldBook>> importWorldBook(String jsonContent);
 }

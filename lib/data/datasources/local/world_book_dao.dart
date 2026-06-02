@@ -66,8 +66,9 @@ class WorldBookDao {
 
   Future<List<Map<String, dynamic>>> matchEntries(
     String worldBookId,
-    String text,
-  ) async {
+    String text, {
+    List<String> scanChunks = const [],
+  }) async {
     final db = await DatabaseService.database;
     final entries = await db.query(
       'world_book_entries',
@@ -79,19 +80,20 @@ class WorldBookDao {
 
     for (final entry in entries) {
       final trigger = _EntryTrigger.fromEntry(entry);
-      if (!_passesProbability(trigger, entry, text)) continue;
+      final triggerText = _scanTextForTrigger(trigger, text, scanChunks);
+      if (!_passesProbability(trigger, entry, triggerText)) continue;
 
       final hasExcludedKeyword = trigger.allKeywords.any((keyword) {
         if (!_isExclusionKeyword(keyword)) return false;
         final exclusion = keyword.substring(1).trim();
         return exclusion.isNotEmpty &&
-            _countMatches(text, exclusion, trigger) > 0;
+            _countMatches(triggerText, exclusion, trigger) > 0;
       });
       if (hasExcludedKeyword) continue;
 
       var score = trigger.constant ? 1000 : 0;
       final primary = _scoreKeywords(
-        text,
+        triggerText,
         trigger.primaryKeywords,
         trigger.primaryLogic,
         trigger,
@@ -106,7 +108,7 @@ class WorldBookDao {
 
       if (trigger.selective && trigger.secondaryKeywords.isNotEmpty) {
         final secondary = _scoreKeywords(
-          text,
+          triggerText,
           trigger.secondaryKeywords,
           trigger.secondaryLogic,
           trigger,
@@ -129,6 +131,17 @@ class WorldBookDao {
     });
 
     return scored.map((item) => item.entry).toList();
+  }
+
+  String _scanTextForTrigger(
+    _EntryTrigger trigger,
+    String fallbackText,
+    List<String> scanChunks,
+  ) {
+    if (scanChunks.isEmpty || trigger.scanDepth <= 0) {
+      return fallbackText;
+    }
+    return scanChunks.take(trigger.scanDepth).join(' ');
   }
 
   bool _isAlwaysOnKeyword(String keyword) {
@@ -244,6 +257,7 @@ class _EntryTrigger {
   final bool matchWholeWords;
   final bool useProbability;
   final int probability;
+  final int scanDepth;
 
   const _EntryTrigger({
     required this.primaryKeywords,
@@ -256,6 +270,7 @@ class _EntryTrigger {
     required this.matchWholeWords,
     required this.useProbability,
     required this.probability,
+    required this.scanDepth,
   });
 
   List<String> get allKeywords => [...primaryKeywords, ...secondaryKeywords];
@@ -323,6 +338,11 @@ class _EntryTrigger {
       probability: _readInt(metadata, const [
         'probability',
       ], fallback: 100).clamp(0, 100).toInt(),
+      scanDepth: _readInt(metadata, const [
+        'scan_depth',
+        'scanDepth',
+        'depth',
+      ], fallback: 12).clamp(0, 200).toInt(),
     );
   }
 
