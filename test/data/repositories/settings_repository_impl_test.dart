@@ -3,7 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:playbook/core/constants/app_constants.dart';
 import 'package:playbook/data/repositories/settings_repository_impl.dart';
+import 'package:playbook/domain/entities/llm_config.dart';
 import 'package:playbook/domain/entities/media_asset.dart';
+import 'package:playbook/domain/entities/model_catalog.dart';
 import 'package:playbook/domain/entities/persona.dart';
 import 'package:playbook/domain/entities/quick_reply.dart';
 
@@ -131,5 +133,40 @@ void main() {
     expect(assets.single.type, MediaAssetType.background);
     expect(assets.single.dataUri, 'data:image/png;base64,abc');
     expect(prefs.getString(AppConstants.keyMediaAssets), isNotNull);
+  });
+
+  test('model catalog snapshots persist by provider profile', () async {
+    final snapshot = ModelCatalogSnapshot(
+      providerProfileId: 'profile_openrouter',
+      providerType: LlmProviderType.openai,
+      baseUrl: 'https://openrouter.ai/api/v1',
+      fetchedAt: DateTime(2026, 6, 3, 9, 30),
+      entries: const [
+        ModelCatalogEntry(
+          id: 'openai/gpt-4.1',
+          displayName: 'GPT-4.1',
+          contextWindow: 1048576,
+          promptPricePerMillion: 2,
+          completionPricePerMillion: 8,
+          providerName: 'openai',
+        ),
+      ],
+    );
+
+    await repository.saveModelCatalogSnapshots([snapshot]);
+
+    final snapshots = (await repository.getModelCatalogSnapshots()).getOrElse(
+      () => const [],
+    );
+
+    expect(snapshots, hasLength(1));
+    expect(snapshots.single.providerProfileId, 'profile_openrouter');
+    expect(snapshots.single.baseUrl, 'https://openrouter.ai/api/v1');
+    expect(snapshots.single.entries.single.id, 'openai/gpt-4.1');
+    expect(snapshots.single.entries.single.contextWindow, 1048576);
+    expect(
+      prefs.getString(AppConstants.keyModelCatalogSnapshots),
+      contains('openai/gpt-4.1'),
+    );
   });
 }

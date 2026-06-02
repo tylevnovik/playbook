@@ -6,6 +6,7 @@ import '../../../../core/error/failures.dart';
 import '../../../../data/services/api_diagnostics_service.dart';
 import '../../../../domain/entities/llm_config.dart';
 import '../../../../domain/entities/media_asset.dart';
+import '../../../../domain/entities/model_catalog.dart';
 import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/prompt_preset.dart';
 import '../../../../domain/entities/quick_reply.dart';
@@ -225,6 +226,7 @@ class ProviderDiagnostics extends Equatable {
   final bool? discoveryOk;
   final String? discoveryMessage;
   final List<String> models;
+  final List<ModelCatalogEntry> modelCatalog;
 
   const ProviderDiagnostics({
     this.isTesting = false,
@@ -234,6 +236,7 @@ class ProviderDiagnostics extends Equatable {
     this.discoveryOk,
     this.discoveryMessage,
     this.models = const [],
+    this.modelCatalog = const [],
   });
 
   ProviderDiagnostics copyWith({
@@ -244,6 +247,7 @@ class ProviderDiagnostics extends Equatable {
     bool? discoveryOk,
     String? discoveryMessage,
     List<String>? models,
+    List<ModelCatalogEntry>? modelCatalog,
   }) {
     return ProviderDiagnostics(
       isTesting: isTesting ?? this.isTesting,
@@ -253,6 +257,7 @@ class ProviderDiagnostics extends Equatable {
       discoveryOk: discoveryOk ?? this.discoveryOk,
       discoveryMessage: discoveryMessage ?? this.discoveryMessage,
       models: models ?? this.models,
+      modelCatalog: modelCatalog ?? this.modelCatalog,
     );
   }
 
@@ -265,6 +270,7 @@ class ProviderDiagnostics extends Equatable {
     discoveryOk,
     discoveryMessage,
     models,
+    modelCatalog,
   ];
 }
 
@@ -278,6 +284,7 @@ class SettingsLoaded extends SettingsState {
   final String defaultPromptPresetId;
   final List<QuickReply> quickReplies;
   final List<MediaAsset> mediaAssets;
+  final Map<String, ModelCatalogSnapshot> modelCatalogSnapshots;
   final Map<String, ProviderDiagnostics> diagnostics;
 
   SettingsLoaded({
@@ -290,6 +297,7 @@ class SettingsLoaded extends SettingsState {
     required this.defaultPromptPresetId,
     required this.quickReplies,
     required this.mediaAssets,
+    this.modelCatalogSnapshots = const {},
     this.diagnostics = const {},
   });
 
@@ -310,6 +318,7 @@ class SettingsLoaded extends SettingsState {
     String? defaultPromptPresetId,
     List<QuickReply>? quickReplies,
     List<MediaAsset>? mediaAssets,
+    Map<String, ModelCatalogSnapshot>? modelCatalogSnapshots,
     Map<String, ProviderDiagnostics>? diagnostics,
   }) {
     return SettingsLoaded(
@@ -324,6 +333,8 @@ class SettingsLoaded extends SettingsState {
           defaultPromptPresetId ?? this.defaultPromptPresetId,
       quickReplies: quickReplies ?? this.quickReplies,
       mediaAssets: mediaAssets ?? this.mediaAssets,
+      modelCatalogSnapshots:
+          modelCatalogSnapshots ?? this.modelCatalogSnapshots,
       diagnostics: diagnostics ?? this.diagnostics,
     );
   }
@@ -339,6 +350,7 @@ class SettingsLoaded extends SettingsState {
     defaultPromptPresetId,
     quickReplies,
     mediaAssets,
+    modelCatalogSnapshots,
     diagnostics,
   ];
 }
@@ -402,6 +414,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         .getDefaultPromptPresetId();
     final quickRepliesResult = await _repository.getQuickReplies();
     final mediaAssetsResult = await _repository.getMediaAssets();
+    final modelCatalogResult = await _repository.getModelCatalogSnapshots();
 
     final failure =
         valuesResult.$1 ??
@@ -412,7 +425,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         promptPresetsResult.fold((f) => f, (_) => null) ??
         defaultPromptPresetIdResult.fold((f) => f, (_) => null) ??
         quickRepliesResult.fold((f) => f, (_) => null) ??
-        mediaAssetsResult.fold((f) => f, (_) => null);
+        mediaAssetsResult.fold((f) => f, (_) => null) ??
+        modelCatalogResult.fold((f) => f, (_) => null);
     if (failure != null) {
       emit(SettingsError(failure.message));
       return;
@@ -441,6 +455,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       QuickReply.builtInReplies,
     );
     final mediaAssets = mediaAssetsResult.getOrElse(() => const []);
+    final modelCatalogSnapshots = {
+      for (final snapshot in modelCatalogResult.getOrElse(() => const []))
+        snapshot.providerProfileId: snapshot,
+    };
 
     emit(
       SettingsLoaded(
@@ -453,6 +471,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         defaultPromptPresetId: defaultPromptPresetId,
         quickReplies: quickReplies,
         mediaAssets: mediaAssets,
+        modelCatalogSnapshots: modelCatalogSnapshots,
         diagnostics: previousDiagnostics,
       ),
     );
@@ -630,8 +649,33 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
     final latest = state;
     if (latest is! SettingsLoaded) return;
+    var snapshots = latest.modelCatalogSnapshots;
+    if (result.success && result.models.isNotEmpty) {
+      final entries = result.modelCatalog.isNotEmpty
+          ? result.modelCatalog
+          : result.models.map((model) => ModelCatalogEntry(id: model)).toList();
+      final snapshot = ModelCatalogSnapshot(
+        providerProfileId: event.profile.id,
+        providerType: event.profile.providerType,
+        baseUrl: event.profile.baseUrl,
+        fetchedAt: DateTime.now(),
+        entries: entries,
+      );
+      snapshots = Map<String, ModelCatalogSnapshot>.from(snapshots)
+        ..[event.profile.id] = snapshot;
+      final saveResult = await _repository.saveModelCatalogSnapshots(
+        snapshots.values.toList(),
+      );
+      final failure = saveResult.fold((failure) => failure, (_) => null);
+      if (failure != null) {
+        emit(SettingsError(failure.message));
+        return;
+      }
+    }
+
     emit(
       latest.copyWith(
+        modelCatalogSnapshots: snapshots,
         diagnostics: _updateDiagnostics(
           latest,
           event.profile.id,
@@ -640,6 +684,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
             discoveryOk: result.success,
             discoveryMessage: result.message,
             models: result.success ? result.models : existing.models,
+            modelCatalog: result.success
+                ? result.modelCatalog
+                : existing.modelCatalog,
           ),
         ),
       ),

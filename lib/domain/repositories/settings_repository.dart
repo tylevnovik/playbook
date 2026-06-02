@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import '../../core/error/failures.dart';
 import '../entities/llm_config.dart';
 import '../entities/media_asset.dart';
+import '../entities/model_catalog.dart';
 import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
 import '../entities/quick_reply.dart';
@@ -38,4 +39,9 @@ abstract class SettingsRepository {
   Future<Either<Failure, void>> saveQuickReplies(List<QuickReply> replies);
   Future<Either<Failure, List<MediaAsset>>> getMediaAssets();
   Future<Either<Failure, void>> saveMediaAssets(List<MediaAsset> assets);
+  Future<Either<Failure, List<ModelCatalogSnapshot>>>
+  getModelCatalogSnapshots();
+  Future<Either<Failure, void>> saveModelCatalogSnapshots(
+    List<ModelCatalogSnapshot> snapshots,
+  );
 }

@@ -2,16 +2,19 @@ import 'package:dio/dio.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/llm_config.dart';
+import '../../domain/entities/model_catalog.dart';
 
 class ApiDiagnosticsResult {
   final bool success;
   final String message;
   final List<String> models;
+  final List<ModelCatalogEntry> modelCatalog;
 
   const ApiDiagnosticsResult({
     required this.success,
     required this.message,
     this.models = const [],
+    this.modelCatalog = const [],
   });
 }
 
@@ -132,14 +135,20 @@ class ApiDiagnosticsService {
         );
       }
 
-      final models = switch (providerType) {
-        LlmProviderType.openai ||
-        LlmProviderType.mimo ||
-        LlmProviderType.tokenPlan ||
-        LlmProviderType.deepseek => _parseOpenAiModels(response.data),
-        LlmProviderType.anthropic => _parseAnthropicModels(response.data),
-        LlmProviderType.gemini => _parseGeminiModels(response.data),
-      };
+      final modelCatalog = parseModelCatalogForProvider(
+        providerType,
+        response.data,
+      );
+      final models = modelCatalog.isNotEmpty
+          ? modelCatalog.map((entry) => entry.id).toSet().toList()
+          : switch (providerType) {
+              LlmProviderType.openai ||
+              LlmProviderType.mimo ||
+              LlmProviderType.tokenPlan ||
+              LlmProviderType.deepseek => _parseOpenAiModels(response.data),
+              LlmProviderType.anthropic => _parseAnthropicModels(response.data),
+              LlmProviderType.gemini => _parseGeminiModels(response.data),
+            };
 
       if (models.isEmpty) {
         return const ApiDiagnosticsResult(
@@ -152,6 +161,7 @@ class ApiDiagnosticsService {
         success: true,
         message: 'Models discovered.',
         models: models,
+        modelCatalog: modelCatalog,
       );
     } on DioException catch (e) {
       return ApiDiagnosticsResult(success: false, message: _dioMessage(e));
@@ -245,6 +255,20 @@ class ApiDiagnosticsService {
     };
   }
 
+  static List<ModelCatalogEntry> parseModelCatalogForProvider(
+    LlmProviderType providerType,
+    dynamic data,
+  ) {
+    return switch (providerType) {
+      LlmProviderType.openai ||
+      LlmProviderType.mimo ||
+      LlmProviderType.tokenPlan ||
+      LlmProviderType.deepseek => _parseOpenAiModelCatalog(data),
+      LlmProviderType.anthropic => _parseAnthropicModelCatalog(data),
+      LlmProviderType.gemini => _parseGeminiModelCatalog(data),
+    };
+  }
+
   static String _joinVersionedPath(String baseUrl, String path) {
     final normalized = _withoutTrailingSlash(baseUrl);
     if (normalized.endsWith('/v1') && path.startsWith('/v1/')) {
@@ -311,6 +335,49 @@ class ApiDiagnosticsService {
         .toList();
   }
 
+  static List<ModelCatalogEntry> _parseOpenAiModelCatalog(dynamic data) {
+    if (data is! Map || data['data'] is! List) return const [];
+    return (data['data'] as List)
+        .whereType<Map>()
+        .map((model) {
+          final id = _readString(model['id']);
+          if (id == null || id.trim().isEmpty) return null;
+          final pricing = model['pricing'];
+          final pricingMap = pricing is Map ? pricing : const {};
+          return ModelCatalogEntry(
+            id: id.trim(),
+            displayName: _firstString([
+              model['name'],
+              model['display_name'],
+              model['displayName'],
+            ]),
+            contextWindow: _firstInt([
+              model['context_length'],
+              model['contextWindow'],
+              model['context_window'],
+              model['max_context_length'],
+            ]),
+            promptPricePerMillion: _pricePerMillion(
+              _firstValue([pricingMap['prompt'], pricingMap['input']]),
+            ),
+            completionPricePerMillion: _pricePerMillion(
+              _firstValue([
+                pricingMap['completion'],
+                pricingMap['output'],
+                pricingMap['response'],
+              ]),
+            ),
+            providerName: _firstString([
+              model['provider_name'],
+              model['provider'],
+              model['owned_by'],
+            ]),
+          );
+        })
+        .whereType<ModelCatalogEntry>()
+        .toList();
+  }
+
   static List<String> _parseAnthropicModels(dynamic data) {
     if (data is! Map || data['data'] is! List) return const [];
     return (data['data'] as List)
@@ -319,6 +386,31 @@ class ApiDiagnosticsService {
         .whereType<String>()
         .where((id) => id.trim().isNotEmpty)
         .toSet()
+        .toList();
+  }
+
+  static List<ModelCatalogEntry> _parseAnthropicModelCatalog(dynamic data) {
+    if (data is! Map || data['data'] is! List) return const [];
+    return (data['data'] as List)
+        .whereType<Map>()
+        .map((model) {
+          final id = _readString(model['id']);
+          if (id == null || id.trim().isEmpty) return null;
+          return ModelCatalogEntry(
+            id: id.trim(),
+            displayName: _firstString([
+              model['display_name'],
+              model['displayName'],
+              model['name'],
+            ]),
+            contextWindow: _firstInt([
+              model['context_length'],
+              model['contextWindow'],
+              model['context_window'],
+            ]),
+          );
+        })
+        .whereType<ModelCatalogEntry>()
         .toList();
   }
 
@@ -336,6 +428,89 @@ class ApiDiagnosticsService {
         .where((id) => id.trim().isNotEmpty)
         .toSet()
         .toList();
+  }
+
+  static List<ModelCatalogEntry> _parseGeminiModelCatalog(dynamic data) {
+    if (data is! Map || data['models'] is! List) return const [];
+    return (data['models'] as List)
+        .whereType<Map>()
+        .where((model) {
+          final methods = model['supportedGenerationMethods'];
+          return methods is List && methods.contains('generateContent');
+        })
+        .map((model) {
+          final id = _firstString([
+            model['baseModelId'],
+            model['name'],
+          ])?.replaceFirst('models/', '');
+          if (id == null || id.trim().isEmpty) return null;
+          return ModelCatalogEntry(
+            id: id.trim(),
+            displayName: _firstString([
+              model['displayName'],
+              model['display_name'],
+              model['name'],
+            ]),
+            contextWindow: _firstInt([
+              model['inputTokenLimit'],
+              model['input_token_limit'],
+              model['context_length'],
+              model['contextWindow'],
+              model['context_window'],
+            ]),
+          );
+        })
+        .whereType<ModelCatalogEntry>()
+        .toList();
+  }
+
+  static Object? _firstValue(List<Object?> values) {
+    for (final value in values) {
+      if (value == null) continue;
+      if (value is String && value.trim().isEmpty) continue;
+      return value;
+    }
+    return null;
+  }
+
+  static String? _firstString(List<Object?> values) {
+    final value = _firstValue(values);
+    return _readString(value);
+  }
+
+  static int? _firstInt(List<Object?> values) {
+    for (final value in values) {
+      final parsed = _readInt(value);
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+
+  static String? _readString(Object? value) {
+    if (value is String) return value;
+    if (value is num || value is bool) return value.toString();
+    return null;
+  }
+
+  static int? _readInt(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  static double? _pricePerMillion(Object? value) {
+    final parsed = _readDouble(value);
+    if (parsed == null) return null;
+    if (parsed == 0) return 0;
+    return parsed.abs() < 1 ? parsed * 1000000 : parsed;
+  }
+
+  static double? _readDouble(Object? value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
   }
 
   static String _responseMessage(Response<dynamic> response) {

@@ -187,6 +187,24 @@ void main() {
         },
       ]),
     );
+    await prefs.setString(
+      AppConstants.keyModelCatalogSnapshots,
+      jsonEncode([
+        {
+          'provider_profile_id': 'profile_openrouter',
+          'provider_type': 'openai',
+          'base_url': 'https://openrouter.ai/api/v1',
+          'fetched_at': DateTime(2026, 6, 3, 9, 30).toIso8601String(),
+          'entries': [
+            {
+              'id': 'openai/gpt-4.1',
+              'display_name': 'GPT-4.1',
+              'context_window': 1048576,
+            },
+          ],
+        },
+      ]),
+    );
 
     final snapshotJson = await exportService.exportSettingsSnapshot();
     final snapshot = jsonDecode(snapshotJson) as Map<String, dynamic>;
@@ -201,6 +219,10 @@ void main() {
       snapshot['preferences'][AppConstants.keyMediaAssets],
       contains('Harbor'),
     );
+    expect(
+      snapshot['preferences'][AppConstants.keyModelCatalogSnapshots],
+      contains('openai/gpt-4.1'),
+    );
 
     await prefs.clear();
     await exportService.importSettingsSnapshot(snapshotJson);
@@ -208,5 +230,9 @@ void main() {
     expect(prefs.getString(AppConstants.keyThemeMode), 'dark');
     expect(prefs.getString(AppConstants.keyQuickReplies), contains('Beat'));
     expect(prefs.getString(AppConstants.keyMediaAssets), contains('Harbor'));
+    expect(
+      prefs.getString(AppConstants.keyModelCatalogSnapshots),
+      contains('openai/gpt-4.1'),
+    );
   });
 }

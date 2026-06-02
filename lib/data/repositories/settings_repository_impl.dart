@@ -5,6 +5,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/error/failures.dart';
 import '../../../domain/entities/llm_config.dart';
 import '../../../domain/entities/media_asset.dart';
+import '../../../domain/entities/model_catalog.dart';
 import '../../../domain/entities/persona.dart';
 import '../../../domain/entities/prompt_preset.dart';
 import '../../../domain/entities/quick_reply.dart';
@@ -416,6 +417,31 @@ class SettingsRepositoryImpl implements SettingsRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, List<ModelCatalogSnapshot>>>
+  getModelCatalogSnapshots() async {
+    try {
+      return Right(_loadModelCatalogSnapshots());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> saveModelCatalogSnapshots(
+    List<ModelCatalogSnapshot> snapshots,
+  ) async {
+    try {
+      await _prefs.setString(
+        AppConstants.keyModelCatalogSnapshots,
+        jsonEncode(snapshots.map((snapshot) => snapshot.toJson()).toList()),
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
   List<LlmProviderProfile> _loadProfiles() {
     final encoded = _prefs.getString(AppConstants.keyProviderProfiles);
     if (encoded == null || encoded.trim().isEmpty) {
@@ -521,6 +547,26 @@ class SettingsRepositoryImpl implements SettingsRepository {
         .whereType<Map>()
         .map((item) => MediaAsset.fromJson(Map<String, dynamic>.from(item)))
         .where((asset) => asset.dataUri.trim().isNotEmpty)
+        .toList();
+  }
+
+  List<ModelCatalogSnapshot> _loadModelCatalogSnapshots() {
+    final encoded = _prefs.getString(AppConstants.keyModelCatalogSnapshots);
+    if (encoded == null || encoded.trim().isEmpty) return const [];
+
+    final decoded = jsonDecode(encoded);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map>()
+        .map(
+          (item) =>
+              ModelCatalogSnapshot.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .where(
+          (snapshot) =>
+              snapshot.providerProfileId.trim().isNotEmpty &&
+              snapshot.entries.isNotEmpty,
+        )
         .toList();
   }
 

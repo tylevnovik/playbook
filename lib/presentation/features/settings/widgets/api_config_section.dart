@@ -4,12 +4,14 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../data/services/api_diagnostics_service.dart';
 import '../../../../domain/entities/llm_config.dart';
+import '../../../../domain/entities/model_catalog.dart';
 import '../bloc/settings_bloc.dart';
 
 class ApiConfigSection extends StatefulWidget {
   final List<LlmProviderProfile> providerProfiles;
   final String defaultProviderProfileId;
   final Map<String, ProviderDiagnostics> diagnostics;
+  final Map<String, ModelCatalogSnapshot> modelCatalogSnapshots;
   final Function(LlmProviderProfile) onSaveProvider;
   final Function(LlmProviderProfile) onAddProvider;
   final Function(String) onDeleteProvider;
@@ -22,6 +24,7 @@ class ApiConfigSection extends StatefulWidget {
     required this.providerProfiles,
     required this.defaultProviderProfileId,
     required this.diagnostics,
+    required this.modelCatalogSnapshots,
     required this.onSaveProvider,
     required this.onAddProvider,
     required this.onDeleteProvider,
@@ -130,6 +133,8 @@ class _ApiConfigSectionState extends State<ApiConfigSection> {
               diagnostics:
                   widget.diagnostics[editingProfile.id] ??
                   const ProviderDiagnostics(),
+              modelCatalogSnapshot:
+                  widget.modelCatalogSnapshots[editingProfile.id],
               onSaveProvider: widget.onSaveProvider,
               onDeleteProvider: editingProfile.isBuiltIn
                   ? null
@@ -177,6 +182,7 @@ class _ProviderEditor extends StatefulWidget {
   final LlmProviderProfile profile;
   final bool isDefault;
   final ProviderDiagnostics diagnostics;
+  final ModelCatalogSnapshot? modelCatalogSnapshot;
   final Function(LlmProviderProfile) onSaveProvider;
   final VoidCallback? onDeleteProvider;
   final VoidCallback onSetDefault;
@@ -188,6 +194,7 @@ class _ProviderEditor extends StatefulWidget {
     required this.profile,
     required this.isDefault,
     required this.diagnostics,
+    required this.modelCatalogSnapshot,
     required this.onSaveProvider,
     required this.onDeleteProvider,
     required this.onSetDefault,
@@ -297,6 +304,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       LlmProviderType.deepseek => true,
       LlmProviderType.anthropic || LlmProviderType.gemini => false,
     };
+    final catalogEntries = diagnostics.modelCatalog.isNotEmpty
+        ? diagnostics.modelCatalog
+        : widget.modelCatalogSnapshot?.entries ?? const <ModelCatalogEntry>[];
+    final showingCachedCatalog =
+        diagnostics.modelCatalog.isEmpty && widget.modelCatalogSnapshot != null;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -557,7 +569,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                     '${diagnostics.models.isEmpty ? '' : ' (${diagnostics.models.length})'}',
               ),
             ],
-            if (diagnostics.models.isNotEmpty) ...[
+            if (diagnostics.models.isNotEmpty && catalogEntries.isEmpty) ...[
               const SizedBox(height: 8),
               Text(
                 loc.get('discoveredModels'),
@@ -573,6 +585,46 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                     avatar: const Icon(Icons.check_circle_outline, size: 16),
                     tooltip: loc.get('applyModel'),
                     onPressed: () => _applyModel(model),
+                  );
+                }).toList(),
+              ),
+            ],
+            if (catalogEntries.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      showingCachedCatalog
+                          ? loc.get('cachedModelCatalog')
+                          : loc.get('discoveredModelCatalog'),
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                  if (widget.modelCatalogSnapshot != null)
+                    Text(
+                      loc
+                          .get('modelCatalogUpdated')
+                          .replaceAll(
+                            '{time}',
+                            _formatDateTime(
+                              widget.modelCatalogSnapshot!.fetchedAt,
+                            ),
+                          ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: catalogEntries.take(16).map((entry) {
+                  return _ModelCatalogChip(
+                    entry: entry,
+                    onPressed: () => _applyCatalogEntry(entry),
                   );
                 }).toList(),
               ),
@@ -605,6 +657,16 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   void _applyModel(String model) {
     _syncController(_modelController, model);
     widget.onSaveProvider(_currentProfile().copyWith(model: model));
+  }
+
+  void _applyCatalogEntry(ModelCatalogEntry entry) {
+    _syncController(_modelController, entry.id);
+    widget.onSaveProvider(
+      _currentProfile().copyWith(
+        model: entry.id,
+        contextWindow: entry.contextWindow ?? widget.profile.contextWindow,
+      ),
+    );
   }
 
   void _syncController(TextEditingController controller, String value) {
@@ -651,6 +713,104 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       return '${thousands.toStringAsFixed(thousands == thousands.roundToDouble() ? 0 : 1)}K';
     }
     return tokens.toString();
+  }
+
+  String _formatDateTime(DateTime value) {
+    final local = value.toLocal();
+    String two(int item) => item.toString().padLeft(2, '0');
+    return '${local.year}-${two(local.month)}-${two(local.day)} '
+        '${two(local.hour)}:${two(local.minute)}';
+  }
+}
+
+class _ModelCatalogChip extends StatelessWidget {
+  final ModelCatalogEntry entry;
+  final VoidCallback onPressed;
+
+  const _ModelCatalogChip({required this.entry, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final label = entry.displayName == null || entry.displayName == entry.id
+        ? entry.id
+        : '${entry.displayName} · ${entry.id}';
+    final subtitle = _subtitle(context, entry);
+    return ActionChip(
+      avatar: const Icon(Icons.storage_outlined, size: 16),
+      tooltip: loc.get('applyModel'),
+      onPressed: onPressed,
+      label: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 260),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (subtitle.isNotEmpty)
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _subtitle(BuildContext context, ModelCatalogEntry entry) {
+    final loc = AppLocalizations.of(context)!;
+    final parts = <String>[];
+    if (entry.contextWindow != null) {
+      parts.add(
+        loc
+            .get('modelContextTokens')
+            .replaceAll('{count}', _formatTokens(entry.contextWindow!)),
+      );
+    }
+    if (entry.promptPricePerMillion != null) {
+      parts.add(
+        loc
+            .get('modelPromptPrice')
+            .replaceAll('{price}', _formatPrice(entry.promptPricePerMillion!)),
+      );
+    }
+    if (entry.completionPricePerMillion != null) {
+      parts.add(
+        loc
+            .get('modelCompletionPrice')
+            .replaceAll(
+              '{price}',
+              _formatPrice(entry.completionPricePerMillion!),
+            ),
+      );
+    }
+    if (entry.providerName != null && entry.providerName!.trim().isNotEmpty) {
+      parts.add(entry.providerName!.trim());
+    }
+    return parts.join(' · ');
+  }
+
+  String _formatTokens(int tokens) {
+    if (tokens >= 1000000) {
+      final millions = tokens / 1000000;
+      return '${millions.toStringAsFixed(millions == millions.roundToDouble() ? 0 : 1)}M';
+    }
+    if (tokens >= 1000) {
+      final thousands = tokens / 1000;
+      return '${thousands.toStringAsFixed(thousands == thousands.roundToDouble() ? 0 : 1)}K';
+    }
+    return tokens.toString();
+  }
+
+  String _formatPrice(double value) {
+    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
+    if (value >= 1) return value.toStringAsFixed(2);
+    return value.toStringAsPrecision(2);
   }
 }
 

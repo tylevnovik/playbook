@@ -355,6 +355,7 @@ class SettingsPage extends StatelessWidget {
           providerProfiles: state.providerProfiles,
           defaultProviderProfileId: state.defaultProviderProfileId,
           diagnostics: state.diagnostics,
+          modelCatalogSnapshots: state.modelCatalogSnapshots,
           onSaveProvider: (profile) {
             bloc.add(SaveProviderProfile(profile));
           },
