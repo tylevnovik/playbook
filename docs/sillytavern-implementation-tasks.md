@@ -142,3 +142,10 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Expose min_p and repetition_penalty controls in provider settings.
 - [x] Add focused sampler persistence/payload tests and run verification.
 - [x] Commit this provider advanced sampler batch before continuing the roadmap.
+
+## Batch 18: World Book Entry Insertion Position
+
+- [x] Split matched world-book entries by SillyTavern insertion position metadata.
+- [x] Insert before-position entries before recent chat history and after-position entries after recent history.
+- [x] Add focused prompt ordering tests and run verification.
+- [x] Commit this world-book position batch before continuing the roadmap.
