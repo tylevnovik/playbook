@@ -157,3 +157,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Expose logit_bias editing in provider settings as token=bias lines.
 - [x] Add focused logit bias persistence/payload tests and run verification.
 - [x] Commit this provider logit bias batch before continuing the roadmap.
+
+## Batch 20: Chat Background Asset Application
+
+- [x] Add per-chat visual settings persistence and settings snapshot coverage.
+- [x] Load media assets and selected background into chat session state.
+- [x] Add a session drawer background selector and render selected backgrounds in chat.
+- [x] Add focused persistence and snapshot tests for background settings.
+- [x] Run focused tests, analyze, full tests, and debug builds for this batch.
+- [x] Commit this chat background batch before continuing the roadmap.
