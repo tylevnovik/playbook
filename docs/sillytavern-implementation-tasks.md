@@ -210,3 +210,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add focused persona entity tests for clearing avatar paths.
 - [x] Run focused tests, analyze, full tests, and debug builds for this batch.
 - [x] Commit this persona avatar batch before continuing the roadmap.
+
+## Batch 26: Provider Reasoning and Logprobs Controls
+
+- [x] Add provider profile persistence for logprobs, top_logprobs, and reasoning_effort.
+- [x] Emit logprobs, top_logprobs, and reasoning_effort in OpenAI-compatible payloads.
+- [x] Expose reasoning/logprobs controls in provider settings.
+- [x] Add focused persistence and payload tests for the new provider controls.
+- [x] Run focused tests, analyze, full tests, and debug builds for this batch.
+- [x] Commit this provider reasoning/logprobs batch before continuing the roadmap.
