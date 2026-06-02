@@ -188,6 +188,12 @@ void main() {
       ]),
     );
     await prefs.setString(
+      AppConstants.keyChatVisualSettings,
+      jsonEncode([
+        {'chat_id': 'chat1', 'background_asset_id': 'asset1'},
+      ]),
+    );
+    await prefs.setString(
       AppConstants.keyModelCatalogSnapshots,
       jsonEncode([
         {
@@ -220,6 +226,10 @@ void main() {
       contains('Harbor'),
     );
     expect(
+      snapshot['preferences'][AppConstants.keyChatVisualSettings],
+      contains('asset1'),
+    );
+    expect(
       snapshot['preferences'][AppConstants.keyModelCatalogSnapshots],
       contains('openai/gpt-4.1'),
     );
@@ -230,6 +240,10 @@ void main() {
     expect(prefs.getString(AppConstants.keyThemeMode), 'dark');
     expect(prefs.getString(AppConstants.keyQuickReplies), contains('Beat'));
     expect(prefs.getString(AppConstants.keyMediaAssets), contains('Harbor'));
+    expect(
+      prefs.getString(AppConstants.keyChatVisualSettings),
+      contains('asset1'),
+    );
     expect(
       prefs.getString(AppConstants.keyModelCatalogSnapshots),
       contains('openai/gpt-4.1'),

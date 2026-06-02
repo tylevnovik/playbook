@@ -7,6 +7,7 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/file_saver/file_saver.dart';
 import '../../../data/services/chat_session_export_service.dart';
 import '../../../domain/entities/group_chat_control.dart';
+import '../../../domain/entities/media_asset.dart';
 import '../../../domain/entities/message.dart';
 import '../../../domain/entities/story_state.dart';
 import '../../../domain/repositories/chat_repository.dart';
@@ -20,6 +21,7 @@ import '../../../domain/repositories/settings_repository.dart';
 import '../../../domain/repositories/world_book_repository.dart';
 import '../../common/widgets/desktop_chat_sidebar.dart';
 import '../../common/widgets/responsive_layout.dart';
+import '../../common/widgets/adaptive_image.dart';
 import '../../common/widgets/error_dialog.dart';
 import '../../common/utils/chat_display.dart';
 import '../home/bloc/home_bloc.dart';
@@ -312,6 +314,11 @@ class _ChatPageState extends State<ChatPage> {
               _systemPromptOverride = prompt;
             });
           },
+          mediaAssets: state.mediaAssets,
+          selectedBackgroundAssetId: state.backgroundAssetId,
+          onBackgroundAssetChanged: (assetId) {
+            context.read<ChatBloc>().add(UpdateChatBackgroundAsset(assetId));
+          },
           selectedCharacterIds: state.chat.characterIds,
           allAvailableCharacters: state.allAvailableCharacters,
           onCharactersChanged: (newIds) {
@@ -343,55 +350,7 @@ class _ChatPageState extends State<ChatPage> {
             context.read<ChatBloc>().add(DeleteStoryStateEvent(id));
           },
         ),
-        body: Column(
-          children: [
-            Expanded(
-              child: messages.isEmpty
-                  ? Center(
-                      child: Text(
-                        loc.get('startChatting'),
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    )
-                  : ListView.builder(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      itemCount: messages.length,
-                      itemBuilder: (context, index) {
-                        final msg = messages[index];
-                        return _buildChatBubble(context, state, msg);
-                      },
-                    ),
-            ),
-            _buildDirectorControls(context, state),
-            ChatInput(
-              isSending: state.isSending,
-              chatCharacters: state.characters,
-              allAvailableCharacters: state.allAvailableCharacters,
-              personas: state.personas,
-              quickReplies: state.quickReplies,
-              defaultPersonaId: state.defaultPersonaId,
-              username: state.username,
-              onSend: (text, attachments, senderId) {
-                context.read<ChatBloc>().add(
-                  SendChatMessage(
-                    text,
-                    attachments: attachments.isEmpty ? null : attachments,
-                    senderId: senderId,
-                    temperature: _sessionSettingsTouched ? _temperature : null,
-                    maxTokens: _sessionSettingsTouched ? _maxTokens : null,
-                    systemPromptOverride: _sessionSettingsTouched
-                        ? _systemPromptOverride
-                        : null,
-                    groupChatControl: _currentGroupChatControl(),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
+        body: _buildChatBody(context, state, messages),
       );
     }
 
@@ -482,6 +441,13 @@ class _ChatPageState extends State<ChatPage> {
                     _systemPromptOverride = prompt;
                   });
                 },
+                mediaAssets: state.mediaAssets,
+                selectedBackgroundAssetId: state.backgroundAssetId,
+                onBackgroundAssetChanged: (assetId) {
+                  context.read<ChatBloc>().add(
+                    UpdateChatBackgroundAsset(assetId),
+                  );
+                },
                 selectedCharacterIds: state.chat.characterIds,
                 allAvailableCharacters: state.allAvailableCharacters,
                 onCharactersChanged: (newIds) {
@@ -515,59 +481,7 @@ class _ChatPageState extends State<ChatPage> {
                   context.read<ChatBloc>().add(DeleteStoryStateEvent(id));
                 },
               ),
-              body: Column(
-                children: [
-                  Expanded(
-                    child: messages.isEmpty
-                        ? Center(
-                            child: Text(
-                              loc.get('startChatting'),
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            controller: _scrollController,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            itemCount: messages.length,
-                            itemBuilder: (context, index) {
-                              final msg = messages[index];
-                              return _buildChatBubble(context, state, msg);
-                            },
-                          ),
-                  ),
-                  _buildDirectorControls(context, state),
-                  ChatInput(
-                    isSending: state.isSending,
-                    chatCharacters: state.characters,
-                    allAvailableCharacters: state.allAvailableCharacters,
-                    personas: state.personas,
-                    quickReplies: state.quickReplies,
-                    defaultPersonaId: state.defaultPersonaId,
-                    username: state.username,
-                    onSend: (text, attachments, senderId) {
-                      context.read<ChatBloc>().add(
-                        SendChatMessage(
-                          text,
-                          attachments: attachments.isEmpty ? null : attachments,
-                          senderId: senderId,
-                          temperature: _sessionSettingsTouched
-                              ? _temperature
-                              : null,
-                          maxTokens: _sessionSettingsTouched
-                              ? _maxTokens
-                              : null,
-                          systemPromptOverride: _sessionSettingsTouched
-                              ? _systemPromptOverride
-                              : null,
-                          groupChatControl: _currentGroupChatControl(),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+              body: _buildChatBody(context, state, messages),
             ),
           ),
         ],
@@ -578,6 +492,89 @@ class _ChatPageState extends State<ChatPage> {
       children: [
         DesktopChatSidebar(selectedChatId: widget.chatId),
         Expanded(child: Center(child: Text(loc.get('loading')))),
+      ],
+    );
+  }
+
+  Widget _buildChatBody(
+    BuildContext context,
+    ChatLoaded state,
+    List<Message> messages,
+  ) {
+    final theme = Theme.of(context);
+    final loc = AppLocalizations.of(context)!;
+    final backgroundAsset = state.mediaAssets.firstWhereOrNull(
+      (asset) =>
+          asset.type == MediaAssetType.background &&
+          asset.id == state.backgroundAssetId,
+    );
+    final backgroundProvider = backgroundAsset == null
+        ? null
+        : adaptiveImageProvider(backgroundAsset.dataUri);
+
+    return Stack(
+      children: [
+        if (backgroundProvider != null) ...[
+          Positioned.fill(
+            child: Image(image: backgroundProvider, fit: BoxFit.cover),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface.withValues(alpha: 0.70),
+              ),
+            ),
+          ),
+        ],
+        Column(
+          children: [
+            Expanded(
+              child: messages.isEmpty
+                  ? Center(
+                      child: Text(
+                        loc.get('startChatting'),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      itemCount: messages.length,
+                      itemBuilder: (context, index) {
+                        final msg = messages[index];
+                        return _buildChatBubble(context, state, msg);
+                      },
+                    ),
+            ),
+            _buildDirectorControls(context, state),
+            ChatInput(
+              isSending: state.isSending,
+              chatCharacters: state.characters,
+              allAvailableCharacters: state.allAvailableCharacters,
+              personas: state.personas,
+              quickReplies: state.quickReplies,
+              defaultPersonaId: state.defaultPersonaId,
+              username: state.username,
+              onSend: (text, attachments, senderId) {
+                context.read<ChatBloc>().add(
+                  SendChatMessage(
+                    text,
+                    attachments: attachments.isEmpty ? null : attachments,
+                    senderId: senderId,
+                    temperature: _sessionSettingsTouched ? _temperature : null,
+                    maxTokens: _sessionSettingsTouched ? _maxTokens : null,
+                    systemPromptOverride: _sessionSettingsTouched
+                        ? _systemPromptOverride
+                        : null,
+                    groupChatControl: _currentGroupChatControl(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ],
     );
   }

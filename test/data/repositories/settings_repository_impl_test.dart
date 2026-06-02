@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:playbook/core/constants/app_constants.dart';
 import 'package:playbook/data/repositories/settings_repository_impl.dart';
+import 'package:playbook/domain/entities/chat_visual_settings.dart';
 import 'package:playbook/domain/entities/llm_config.dart';
 import 'package:playbook/domain/entities/media_asset.dart';
 import 'package:playbook/domain/entities/model_catalog.dart';
@@ -133,6 +134,25 @@ void main() {
     expect(assets.single.type, MediaAssetType.background);
     expect(assets.single.dataUri, 'data:image/png;base64,abc');
     expect(prefs.getString(AppConstants.keyMediaAssets), isNotNull);
+  });
+
+  test('chat visual settings persist selected backgrounds', () async {
+    await repository.saveChatVisualSettings(const [
+      ChatVisualSettings(chatId: 'chat1', backgroundAssetId: 'asset_bg'),
+      ChatVisualSettings(chatId: 'chat2'),
+    ]);
+
+    final settings = (await repository.getChatVisualSettings()).getOrElse(
+      () => const [],
+    );
+
+    expect(settings, hasLength(1));
+    expect(settings.single.chatId, 'chat1');
+    expect(settings.single.backgroundAssetId, 'asset_bg');
+    expect(
+      prefs.getString(AppConstants.keyChatVisualSettings),
+      contains('asset_bg'),
+    );
   });
 
   test('provider profiles persist advanced sampler controls', () async {

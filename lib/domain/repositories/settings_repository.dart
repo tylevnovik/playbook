@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import '../../core/error/failures.dart';
+import '../entities/chat_visual_settings.dart';
 import '../entities/llm_config.dart';
 import '../entities/media_asset.dart';
 import '../entities/model_catalog.dart';
@@ -39,6 +40,10 @@ abstract class SettingsRepository {
   Future<Either<Failure, void>> saveQuickReplies(List<QuickReply> replies);
   Future<Either<Failure, List<MediaAsset>>> getMediaAssets();
   Future<Either<Failure, void>> saveMediaAssets(List<MediaAsset> assets);
+  Future<Either<Failure, List<ChatVisualSettings>>> getChatVisualSettings();
+  Future<Either<Failure, void>> saveChatVisualSettings(
+    List<ChatVisualSettings> settings,
+  );
   Future<Either<Failure, List<ModelCatalogSnapshot>>>
   getModelCatalogSnapshots();
   Future<Either<Failure, void>> saveModelCatalogSnapshots(

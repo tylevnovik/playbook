@@ -281,6 +281,9 @@ class AppLocalizations {
       'assetTypeSprite': '表情 / Sprite',
       'assetTypeGallery': '图库',
       'noMediaAssets': '暂无媒体资产。',
+      'sceneBackground': '场景背景',
+      'sceneBackgroundNone': '无背景',
+      'noBackgroundAssets': '暂无背景资产。',
       'copySuffix': '副本',
       'promptPresetVariables':
           '可用变量：{base_system_prompt}, {preset_system_prompt}, {character_section}, {character_instructions_section}, {user}, {user_description}, {speaker}, {message}。',
@@ -691,6 +694,9 @@ class AppLocalizations {
       'assetTypeSprite': 'Expression / Sprite',
       'assetTypeGallery': 'Gallery',
       'noMediaAssets': 'No media assets yet.',
+      'sceneBackground': 'Scene Background',
+      'sceneBackgroundNone': 'No Background',
+      'noBackgroundAssets': 'No background assets yet.',
       'copySuffix': 'Copy',
       'promptPresetVariables':
           'Variables: {base_system_prompt}, {preset_system_prompt}, {character_section}, {character_instructions_section}, {user}, {user_description}, {speaker}, {message}.',

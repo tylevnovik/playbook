@@ -61,6 +61,7 @@ class ExportService {
     AppConstants.keyDefaultPromptPresetId,
     AppConstants.keyQuickReplies,
     AppConstants.keyMediaAssets,
+    AppConstants.keyChatVisualSettings,
     AppConstants.keyModelCatalogSnapshots,
     AppConstants.keyOpenaiApiKey,
     AppConstants.keyOpenaiBaseUrl,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/group_chat_control.dart';
+import '../../../../domain/entities/media_asset.dart';
 import '../../../../domain/entities/world_book.dart';
 import '../../../../domain/entities/story_state.dart';
 import '../../../common/widgets/adaptive_image.dart';
@@ -11,6 +12,9 @@ class ChatDrawer extends StatefulWidget {
   final int initialMaxTokens;
   final String? initialSystemPrompt;
   final Function(double, int, String?) onSettingsChanged;
+  final List<MediaAsset> mediaAssets;
+  final String? selectedBackgroundAssetId;
+  final ValueChanged<String?> onBackgroundAssetChanged;
 
   final List<String> selectedCharacterIds;
   final List<Character> allAvailableCharacters;
@@ -35,6 +39,9 @@ class ChatDrawer extends StatefulWidget {
     required this.initialMaxTokens,
     this.initialSystemPrompt,
     required this.onSettingsChanged,
+    required this.mediaAssets,
+    this.selectedBackgroundAssetId,
+    required this.onBackgroundAssetChanged,
     required this.selectedCharacterIds,
     required this.allAvailableCharacters,
     required this.onCharactersChanged,
@@ -55,8 +62,11 @@ class ChatDrawer extends StatefulWidget {
 }
 
 class _ChatDrawerState extends State<ChatDrawer> {
+  static const _noBackgroundValue = '';
+
   late double _temperature;
   late int _maxTokens;
+  late String _selectedBackgroundAssetId;
   late GroupChatActivationMode _groupChatActivationMode;
   late Set<String> _disabledGroupCharacterIds;
   final _promptController = TextEditingController();
@@ -66,11 +76,23 @@ class _ChatDrawerState extends State<ChatDrawer> {
     super.initState();
     _temperature = widget.initialTemperature;
     _maxTokens = widget.initialMaxTokens;
+    _selectedBackgroundAssetId =
+        widget.selectedBackgroundAssetId ?? _noBackgroundValue;
     _groupChatActivationMode = widget.initialGroupChatActivationMode;
     _disabledGroupCharacterIds = Set<String>.from(
       widget.initialDisabledGroupCharacterIds,
     );
     _promptController.text = widget.initialSystemPrompt ?? '';
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatDrawer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedBackgroundAssetId !=
+        widget.selectedBackgroundAssetId) {
+      _selectedBackgroundAssetId =
+          widget.selectedBackgroundAssetId ?? _noBackgroundValue;
+    }
   }
 
   @override
@@ -104,6 +126,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
         .where(
           (character) => widget.selectedCharacterIds.contains(character.id),
         )
+        .toList();
+    final backgroundAssets = widget.mediaAssets
+        .where((asset) => asset.type == MediaAssetType.background)
         .toList();
 
     return Drawer(
@@ -193,6 +218,8 @@ class _ChatDrawerState extends State<ChatDrawer> {
               ),
               onChanged: (_) => _triggerChanged(),
             ),
+            const SizedBox(height: 24),
+            _buildBackgroundSection(theme, loc, backgroundAssets),
             const SizedBox(height: 24),
             const Divider(),
             const SizedBox(height: 12),
@@ -405,6 +432,93 @@ class _ChatDrawerState extends State<ChatDrawer> {
         ),
       ),
     );
+  }
+
+  Widget _buildBackgroundSection(
+    ThemeData theme,
+    AppLocalizations loc,
+    List<MediaAsset> backgroundAssets,
+  ) {
+    final selectedAsset = _backgroundAssetById(
+      backgroundAssets,
+      _selectedBackgroundAssetId,
+    );
+    final selectedValue = selectedAsset == null
+        ? _noBackgroundValue
+        : selectedAsset.id;
+    final provider = selectedAsset == null
+        ? null
+        : adaptiveImageProvider(selectedAsset.dataUri);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          loc.get('sceneBackground'),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          initialValue: selectedValue,
+          decoration: InputDecoration(
+            labelText: loc.get('sceneBackground'),
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem(
+              value: _noBackgroundValue,
+              child: Text(loc.get('sceneBackgroundNone')),
+            ),
+            ...backgroundAssets.map(
+              (asset) => DropdownMenuItem(
+                value: asset.id,
+                child: Text(asset.title, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ],
+          onChanged: backgroundAssets.isEmpty
+              ? null
+              : (value) {
+                  final nextValue = value ?? _noBackgroundValue;
+                  setState(() {
+                    _selectedBackgroundAssetId = nextValue;
+                  });
+                  widget.onBackgroundAssetChanged(
+                    nextValue == _noBackgroundValue ? null : nextValue,
+                  );
+                },
+        ),
+        if (backgroundAssets.isEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            loc.get('noBackgroundAssets'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (provider != null) ...[
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 96,
+              width: double.infinity,
+              child: Image(image: provider, fit: BoxFit.cover),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  MediaAsset? _backgroundAssetById(List<MediaAsset> assets, String id) {
+    for (final asset in assets) {
+      if (asset.id == id) return asset;
+    }
+    return null;
   }
 
   Widget _buildGroupChatSchedulingSection(

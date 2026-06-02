@@ -2,6 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:collection/collection.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/chat.dart';
+import '../../../../domain/entities/chat_visual_settings.dart';
+import '../../../../domain/entities/media_asset.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/quick_reply.dart';
@@ -43,6 +45,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<UpdateChatCharacters>(_onUpdateChatCharacters);
     on<UpdateChatTitle>(_onUpdateChatTitle);
     on<UpdateChatWorldBooks>(_onUpdateChatWorldBooks);
+    on<UpdateChatBackgroundAsset>(_onUpdateChatBackgroundAsset);
     on<AddStoryState>(_onAddStoryState);
     on<UpdateStoryStateEvent>(_onUpdateStoryState);
     on<DeleteStoryStateEvent>(_onDeleteStoryState);
@@ -115,6 +118,29 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           (_) => <QuickReply>[],
           (list) => list,
         );
+        final mediaAssetsResult = await settingsRepository.getMediaAssets();
+        final mediaAssets = mediaAssetsResult.fold(
+          (_) => <MediaAsset>[],
+          (list) => list,
+        );
+        final backgroundAssetIds = mediaAssets
+            .where((asset) => asset.type == MediaAssetType.background)
+            .map((asset) => asset.id)
+            .toSet();
+        final visualSettingsResult = await settingsRepository
+            .getChatVisualSettings();
+        final visualSettings = visualSettingsResult.fold(
+          (_) => <ChatVisualSettings>[],
+          (list) => list,
+        );
+        final selectedBackgroundAssetId = visualSettings
+            .firstWhereOrNull((setting) => setting.chatId == chat.id)
+            ?.backgroundAssetId;
+        final backgroundAssetId =
+            selectedBackgroundAssetId != null &&
+                backgroundAssetIds.contains(selectedBackgroundAssetId)
+            ? selectedBackgroundAssetId
+            : null;
         final defaultPersonaResult = await settingsRepository
             .getDefaultPersona();
         final defaultPersona = defaultPersonaResult.fold(
@@ -158,8 +184,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
               storyStates: storyStates,
               personas: personas,
               quickReplies: quickReplies,
+              mediaAssets: mediaAssets,
               defaultPersonaId: defaultPersonaId,
               username: defaultPersona.name,
+              backgroundAssetId: backgroundAssetId,
             ),
           );
         });
@@ -349,6 +377,62 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
             updatedChat,
             currentState.currentLeafMessageId,
             emit,
+          );
+        },
+      );
+    }
+  }
+
+  Future<void> _onUpdateChatBackgroundAsset(
+    UpdateChatBackgroundAsset event,
+    Emitter<ChatState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is ChatLoaded) {
+      final requestedAssetId = event.assetId?.trim();
+      final backgroundAssetId =
+          requestedAssetId == null || requestedAssetId.isEmpty
+          ? null
+          : requestedAssetId;
+      final backgroundAssetIds = currentState.mediaAssets
+          .where((asset) => asset.type == MediaAssetType.background)
+          .map((asset) => asset.id)
+          .toSet();
+      if (backgroundAssetId != null &&
+          !backgroundAssetIds.contains(backgroundAssetId)) {
+        return;
+      }
+
+      final settingsResult = await settingsRepository.getChatVisualSettings();
+      await settingsResult.fold(
+        (failure) async =>
+            emit(currentState.copyWith(generationError: failure.message)),
+        (settings) async {
+          final updated = settings
+              .where((setting) => setting.chatId != currentState.chat.id)
+              .toList();
+          if (backgroundAssetId != null) {
+            updated.add(
+              ChatVisualSettings(
+                chatId: currentState.chat.id,
+                backgroundAssetId: backgroundAssetId,
+              ),
+            );
+          }
+
+          final saveResult = await settingsRepository.saveChatVisualSettings(
+            updated,
+          );
+          await saveResult.fold(
+            (failure) async =>
+                emit(currentState.copyWith(generationError: failure.message)),
+            (_) async => emit(
+              currentState.copyWith(
+                backgroundAssetId: backgroundAssetId,
+                clearBackgroundAsset: backgroundAssetId == null,
+                clearGenerationError: true,
+              ),
+            ),
           );
         },
       );

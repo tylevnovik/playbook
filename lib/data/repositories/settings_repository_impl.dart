@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/error/failures.dart';
+import '../../../domain/entities/chat_visual_settings.dart';
 import '../../../domain/entities/llm_config.dart';
 import '../../../domain/entities/media_asset.dart';
 import '../../../domain/entities/model_catalog.dart';
@@ -418,6 +419,48 @@ class SettingsRepositoryImpl implements SettingsRepository {
   }
 
   @override
+  Future<Either<Failure, List<ChatVisualSettings>>>
+  getChatVisualSettings() async {
+    try {
+      return Right(_loadChatVisualSettings());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> saveChatVisualSettings(
+    List<ChatVisualSettings> settings,
+  ) async {
+    try {
+      final normalized = <String, ChatVisualSettings>{};
+      for (final setting in settings) {
+        final chatId = setting.chatId.trim();
+        final backgroundAssetId = setting.backgroundAssetId?.trim();
+        if (chatId.isEmpty ||
+            backgroundAssetId == null ||
+            backgroundAssetId.isEmpty) {
+          continue;
+        }
+        normalized[chatId] = ChatVisualSettings(
+          chatId: chatId,
+          backgroundAssetId: backgroundAssetId,
+        );
+      }
+
+      await _prefs.setString(
+        AppConstants.keyChatVisualSettings,
+        jsonEncode(
+          normalized.values.map((setting) => setting.toJson()).toList(),
+        ),
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, List<ModelCatalogSnapshot>>>
   getModelCatalogSnapshots() async {
     try {
@@ -548,6 +591,50 @@ class SettingsRepositoryImpl implements SettingsRepository {
         .map((item) => MediaAsset.fromJson(Map<String, dynamic>.from(item)))
         .where((asset) => asset.dataUri.trim().isNotEmpty)
         .toList();
+  }
+
+  List<ChatVisualSettings> _loadChatVisualSettings() {
+    final encoded = _prefs.getString(AppConstants.keyChatVisualSettings);
+    if (encoded == null || encoded.trim().isEmpty) return const [];
+
+    final decoded = jsonDecode(encoded);
+    final settings = <ChatVisualSettings>[];
+    if (decoded is List) {
+      settings.addAll(
+        decoded.whereType<Map>().map(
+          (item) =>
+              ChatVisualSettings.fromJson(Map<String, dynamic>.from(item)),
+        ),
+      );
+    } else if (decoded is Map) {
+      for (final entry in decoded.entries) {
+        final chatId = entry.key.toString();
+        final value = entry.value;
+        if (value is String) {
+          settings.add(
+            ChatVisualSettings(chatId: chatId, backgroundAssetId: value),
+          );
+        } else if (value is Map) {
+          settings.add(
+            ChatVisualSettings.fromJson({
+              ...Map<String, dynamic>.from(value),
+              'chat_id': value['chat_id'] ?? chatId,
+            }),
+          );
+        }
+      }
+    }
+
+    final byChat = <String, ChatVisualSettings>{};
+    for (final setting in settings) {
+      if (setting.chatId.trim().isEmpty) continue;
+      if (setting.backgroundAssetId == null ||
+          setting.backgroundAssetId!.trim().isEmpty) {
+        continue;
+      }
+      byChat[setting.chatId] = setting;
+    }
+    return byChat.values.toList();
   }
 
   List<ModelCatalogSnapshot> _loadModelCatalogSnapshots() {

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import '../../../../domain/entities/character.dart';
 import '../../../../domain/entities/chat.dart';
+import '../../../../domain/entities/media_asset.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/quick_reply.dart';
@@ -28,8 +29,10 @@ class ChatLoaded extends ChatState {
   final List<StoryState> storyStates;
   final List<UserPersona> personas;
   final List<QuickReply> quickReplies;
+  final List<MediaAsset> mediaAssets;
   final String defaultPersonaId;
   final String username;
+  final String? backgroundAssetId;
   final bool isSending;
   final String? generationError;
 
@@ -45,8 +48,10 @@ class ChatLoaded extends ChatState {
     this.storyStates = const [],
     this.personas = const [],
     this.quickReplies = const [],
+    this.mediaAssets = const [],
     this.defaultPersonaId = UserPersona.defaultPersonaId,
     this.username = 'User',
+    this.backgroundAssetId,
     this.isSending = false,
     this.generationError,
   });
@@ -63,11 +68,14 @@ class ChatLoaded extends ChatState {
     List<StoryState>? storyStates,
     List<UserPersona>? personas,
     List<QuickReply>? quickReplies,
+    List<MediaAsset>? mediaAssets,
     String? defaultPersonaId,
     String? username,
+    String? backgroundAssetId,
     bool? isSending,
     String? generationError,
     bool clearGenerationError = false,
+    bool clearBackgroundAsset = false,
   }) {
     return ChatLoaded(
       characters: characters ?? this.characters,
@@ -83,8 +91,12 @@ class ChatLoaded extends ChatState {
       storyStates: storyStates ?? this.storyStates,
       personas: personas ?? this.personas,
       quickReplies: quickReplies ?? this.quickReplies,
+      mediaAssets: mediaAssets ?? this.mediaAssets,
       defaultPersonaId: defaultPersonaId ?? this.defaultPersonaId,
       username: username ?? this.username,
+      backgroundAssetId: clearBackgroundAsset
+          ? null
+          : backgroundAssetId ?? this.backgroundAssetId,
       isSending: isSending ?? this.isSending,
       generationError: clearGenerationError
           ? null
@@ -105,8 +117,10 @@ class ChatLoaded extends ChatState {
     storyStates,
     personas,
     quickReplies,
+    mediaAssets,
     defaultPersonaId,
     username,
+    backgroundAssetId,
     isSending,
     generationError,
   ];
