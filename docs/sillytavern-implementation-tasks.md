@@ -108,4 +108,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add media asset entities and settings persistence for backgrounds, sprites, and gallery images.
 - [x] Add settings UI for importing, previewing, categorizing, and deleting media assets.
 - [x] Add focused media asset persistence tests and run verification.
-- [ ] Commit this media asset batch before continuing the roadmap.
+- [x] Commit this media asset batch before continuing the roadmap.
