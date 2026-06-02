@@ -67,6 +67,7 @@ class AppConstants {
   static const String keyPromptPresets = 'prompt_presets';
   static const String keyDefaultPromptPresetId = 'default_prompt_preset_id';
   static const String keyQuickReplies = 'quick_replies';
+  static const String keyMediaAssets = 'media_assets';
   static const String keyOpenaiApiKey = 'openai_api_key';
   static const String keyOpenaiBaseUrl = 'openai_base_url';
   static const String keyOpenaiModel = 'openai_model';

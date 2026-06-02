@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/error/failures.dart';
 import '../../../domain/entities/llm_config.dart';
+import '../../../domain/entities/media_asset.dart';
 import '../../../domain/entities/persona.dart';
 import '../../../domain/entities/prompt_preset.dart';
 import '../../../domain/entities/quick_reply.dart';
@@ -393,6 +394,28 @@ class SettingsRepositoryImpl implements SettingsRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, List<MediaAsset>>> getMediaAssets() async {
+    try {
+      return Right(_loadMediaAssets());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> saveMediaAssets(List<MediaAsset> assets) async {
+    try {
+      await _prefs.setString(
+        AppConstants.keyMediaAssets,
+        jsonEncode(assets.map((asset) => asset.toJson()).toList()),
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
   List<LlmProviderProfile> _loadProfiles() {
     final encoded = _prefs.getString(AppConstants.keyProviderProfiles);
     if (encoded == null || encoded.trim().isEmpty) {
@@ -486,6 +509,19 @@ class SettingsRepositoryImpl implements SettingsRepository {
       byId[builtIn.id] = builtIn;
     }
     return byId.values.toList();
+  }
+
+  List<MediaAsset> _loadMediaAssets() {
+    final encoded = _prefs.getString(AppConstants.keyMediaAssets);
+    if (encoded == null || encoded.trim().isEmpty) return const [];
+
+    final decoded = jsonDecode(encoded);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map>()
+        .map((item) => MediaAsset.fromJson(Map<String, dynamic>.from(item)))
+        .where((asset) => asset.dataUri.trim().isNotEmpty)
+        .toList();
   }
 
   List<UserPersona> _loadPersonas() {

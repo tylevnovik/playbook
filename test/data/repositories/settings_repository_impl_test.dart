@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:playbook/core/constants/app_constants.dart';
 import 'package:playbook/data/repositories/settings_repository_impl.dart';
+import 'package:playbook/domain/entities/media_asset.dart';
 import 'package:playbook/domain/entities/persona.dart';
 import 'package:playbook/domain/entities/quick_reply.dart';
 
@@ -107,5 +108,28 @@ void main() {
       isTrue,
     );
     expect(prefs.getString(AppConstants.keyQuickReplies), isNotNull);
+  });
+
+  test('media assets persist with type and data uri', () async {
+    final asset = MediaAsset(
+      id: 'asset1',
+      type: MediaAssetType.background,
+      title: 'Harbor',
+      dataUri: 'data:image/png;base64,abc',
+      mimeType: 'image/png',
+      createdAt: DateTime(2026, 6, 2),
+    );
+
+    await repository.saveMediaAssets([asset]);
+
+    final assets = (await repository.getMediaAssets()).getOrElse(
+      () => const [],
+    );
+
+    expect(assets, hasLength(1));
+    expect(assets.single.id, 'asset1');
+    expect(assets.single.type, MediaAssetType.background);
+    expect(assets.single.dataUri, 'data:image/png;base64,abc');
+    expect(prefs.getString(AppConstants.keyMediaAssets), isNotNull);
   });
 }

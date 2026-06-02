@@ -5,6 +5,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../data/services/api_diagnostics_service.dart';
 import '../../../../domain/entities/llm_config.dart';
+import '../../../../domain/entities/media_asset.dart';
 import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/prompt_preset.dart';
 import '../../../../domain/entities/quick_reply.dart';
@@ -180,6 +181,33 @@ class DeleteQuickReply extends SettingsEvent {
   List<Object?> get props => [id];
 }
 
+class AddMediaAsset extends SettingsEvent {
+  final MediaAsset asset;
+
+  AddMediaAsset(this.asset);
+
+  @override
+  List<Object?> get props => [asset];
+}
+
+class SaveMediaAsset extends SettingsEvent {
+  final MediaAsset asset;
+
+  SaveMediaAsset(this.asset);
+
+  @override
+  List<Object?> get props => [asset];
+}
+
+class DeleteMediaAsset extends SettingsEvent {
+  final String id;
+
+  DeleteMediaAsset(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}
+
 abstract class SettingsState extends Equatable {
   @override
   List<Object?> get props => [];
@@ -249,6 +277,7 @@ class SettingsLoaded extends SettingsState {
   final List<PromptPreset> promptPresets;
   final String defaultPromptPresetId;
   final List<QuickReply> quickReplies;
+  final List<MediaAsset> mediaAssets;
   final Map<String, ProviderDiagnostics> diagnostics;
 
   SettingsLoaded({
@@ -260,6 +289,7 @@ class SettingsLoaded extends SettingsState {
     required this.promptPresets,
     required this.defaultPromptPresetId,
     required this.quickReplies,
+    required this.mediaAssets,
     this.diagnostics = const {},
   });
 
@@ -279,6 +309,7 @@ class SettingsLoaded extends SettingsState {
     List<PromptPreset>? promptPresets,
     String? defaultPromptPresetId,
     List<QuickReply>? quickReplies,
+    List<MediaAsset>? mediaAssets,
     Map<String, ProviderDiagnostics>? diagnostics,
   }) {
     return SettingsLoaded(
@@ -292,6 +323,7 @@ class SettingsLoaded extends SettingsState {
       defaultPromptPresetId:
           defaultPromptPresetId ?? this.defaultPromptPresetId,
       quickReplies: quickReplies ?? this.quickReplies,
+      mediaAssets: mediaAssets ?? this.mediaAssets,
       diagnostics: diagnostics ?? this.diagnostics,
     );
   }
@@ -306,6 +338,7 @@ class SettingsLoaded extends SettingsState {
     promptPresets,
     defaultPromptPresetId,
     quickReplies,
+    mediaAssets,
     diagnostics,
   ];
 }
@@ -345,6 +378,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<SaveQuickReply>(_onSaveQuickReply);
     on<AddQuickReply>(_onAddQuickReply);
     on<DeleteQuickReply>(_onDeleteQuickReply);
+    on<AddMediaAsset>(_onAddMediaAsset);
+    on<SaveMediaAsset>(_onSaveMediaAsset);
+    on<DeleteMediaAsset>(_onDeleteMediaAsset);
   }
 
   Future<void> _onLoadSettings(
@@ -365,6 +401,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final defaultPromptPresetIdResult = await _repository
         .getDefaultPromptPresetId();
     final quickRepliesResult = await _repository.getQuickReplies();
+    final mediaAssetsResult = await _repository.getMediaAssets();
 
     final failure =
         valuesResult.$1 ??
@@ -374,7 +411,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         defaultPersonaIdResult.fold((f) => f, (_) => null) ??
         promptPresetsResult.fold((f) => f, (_) => null) ??
         defaultPromptPresetIdResult.fold((f) => f, (_) => null) ??
-        quickRepliesResult.fold((f) => f, (_) => null);
+        quickRepliesResult.fold((f) => f, (_) => null) ??
+        mediaAssetsResult.fold((f) => f, (_) => null);
     if (failure != null) {
       emit(SettingsError(failure.message));
       return;
@@ -402,6 +440,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final quickReplies = quickRepliesResult.getOrElse(
       QuickReply.builtInReplies,
     );
+    final mediaAssets = mediaAssetsResult.getOrElse(() => const []);
 
     emit(
       SettingsLoaded(
@@ -413,6 +452,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         promptPresets: promptPresets,
         defaultPromptPresetId: defaultPromptPresetId,
         quickReplies: quickReplies,
+        mediaAssets: mediaAssets,
         diagnostics: previousDiagnostics,
       ),
     );
@@ -833,6 +873,52 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final result = await _repository.saveQuickReplies(replies);
     result.fold((failure) => emit(SettingsError(failure.message)), (_) {
       emit(current.copyWith(quickReplies: replies));
+    });
+  }
+
+  Future<void> _onAddMediaAsset(
+    AddMediaAsset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final assets = [...current.mediaAssets, event.asset];
+    final result = await _repository.saveMediaAssets(assets);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(mediaAssets: assets));
+    });
+  }
+
+  Future<void> _onSaveMediaAsset(
+    SaveMediaAsset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final assets = current.mediaAssets.map((asset) {
+      return asset.id == event.asset.id ? event.asset : asset;
+    }).toList();
+    final result = await _repository.saveMediaAssets(assets);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(mediaAssets: assets));
+    });
+  }
+
+  Future<void> _onDeleteMediaAsset(
+    DeleteMediaAsset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final assets = current.mediaAssets
+        .where((asset) => asset.id != event.id)
+        .toList();
+    final result = await _repository.saveMediaAssets(assets);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(mediaAssets: assets));
     });
   }
 

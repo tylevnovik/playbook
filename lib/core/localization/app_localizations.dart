@@ -256,6 +256,14 @@ class AppLocalizations {
       'quickReplyVariablesHelp':
           '可用变量：{{user}}、{{char}}、{{characters}}、{{date}}、{{time}}',
       'duplicateQuickReply': '复制',
+      'mediaAssetsTitle': '媒体资产库',
+      'mediaAssetsHelp': '导入背景、角色表情或图库图片，作为后续布景和素材管理的基础。',
+      'importMediaAsset': '导入图片',
+      'assetType': '资产类型',
+      'assetTypeBackground': '背景',
+      'assetTypeSprite': '表情 / Sprite',
+      'assetTypeGallery': '图库',
+      'noMediaAssets': '暂无媒体资产。',
       'copySuffix': '副本',
       'promptPresetVariables':
           '可用变量：{base_system_prompt}, {preset_system_prompt}, {character_section}, {character_instructions_section}, {user}, {user_description}, {speaker}, {message}。',
@@ -640,6 +648,15 @@ class AppLocalizations {
       'quickReplyVariablesHelp':
           'Variables: {{user}}, {{char}}, {{characters}}, {{date}}, {{time}}',
       'duplicateQuickReply': 'Duplicate',
+      'mediaAssetsTitle': 'Media Asset Library',
+      'mediaAssetsHelp':
+          'Import backgrounds, character expressions, or gallery images as a base for staging and asset management.',
+      'importMediaAsset': 'Import Image',
+      'assetType': 'Asset Type',
+      'assetTypeBackground': 'Background',
+      'assetTypeSprite': 'Expression / Sprite',
+      'assetTypeGallery': 'Gallery',
+      'noMediaAssets': 'No media assets yet.',
       'copySuffix': 'Copy',
       'promptPresetVariables':
           'Variables: {base_system_prompt}, {preset_system_prompt}, {character_section}, {character_instructions_section}, {user}, {user_description}, {speaker}, {message}.',

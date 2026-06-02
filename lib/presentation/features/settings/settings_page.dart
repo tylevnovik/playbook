@@ -14,6 +14,7 @@ import 'bloc/settings_bloc.dart';
 import 'widgets/api_config_section.dart';
 import 'widgets/theme_section.dart';
 import 'widgets/data_section.dart';
+import 'widgets/media_asset_section.dart';
 import 'widgets/persona_section.dart';
 import 'widgets/prompt_preset_section.dart';
 import 'widgets/quick_reply_section.dart';
@@ -360,6 +361,19 @@ class SettingsPage extends StatelessWidget {
           },
           onSetDefaultPersona: (id) {
             bloc.add(SetDefaultPersona(id));
+          },
+        ),
+        const SizedBox(height: 16),
+        MediaAssetSection(
+          assets: state.mediaAssets,
+          onAddAsset: (asset) {
+            bloc.add(AddMediaAsset(asset));
+          },
+          onSaveAsset: (asset) {
+            bloc.add(SaveMediaAsset(asset));
+          },
+          onDeleteAsset: (id) {
+            bloc.add(DeleteMediaAsset(id));
           },
         ),
         const SizedBox(height: 16),
