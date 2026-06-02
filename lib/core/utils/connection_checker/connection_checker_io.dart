@@ -4,7 +4,9 @@ import 'dart:io';
 class ConnectionChecker {
   static Future<bool> get isConnected async {
     try {
-      final result = await InternetAddress.lookup('1.1.1.1').timeout(const Duration(seconds: 3));
+      final result = await InternetAddress.lookup(
+        '1.1.1.1',
+      ).timeout(const Duration(seconds: 3));
       return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
     } catch (_) {
       return false;
@@ -14,7 +16,7 @@ class ConnectionChecker {
   static Stream<bool> get onConnectionChanged {
     final controller = StreamController<bool>.broadcast();
     Timer? timer;
-    
+
     void check() async {
       final connected = await isConnected;
       if (!controller.isClosed) {

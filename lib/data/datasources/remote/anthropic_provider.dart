@@ -4,6 +4,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../domain/entities/message.dart';
 import '../../../domain/entities/llm_config.dart';
 import 'llm_provider.dart';
+import 'provider_payloads.dart';
+import 'provider_stream_parsers.dart';
 
 class AnthropicProvider implements LlmProvider {
   final Dio _dio;
@@ -16,7 +18,11 @@ class AnthropicProvider implements LlmProvider {
     required LlmConfig config,
     List<MessageAttachment>? attachments,
   }) async {
-    final formatted = _formatMessages(messages, attachments);
+    final payload = buildAnthropicMessagesRequest(
+      messages: messages,
+      config: config,
+      attachments: attachments,
+    );
 
     final response = await _dio.post(
       _joinVersionedPath(_baseUrl(config), '/v1/messages'),
@@ -27,13 +33,7 @@ class AnthropicProvider implements LlmProvider {
           'Content-Type': 'application/json',
         },
       ),
-      data: jsonEncode({
-        'model': config.model,
-        'max_tokens': config.maxTokens,
-        'temperature': config.temperature,
-        'system': formatted.systemPrompt,
-        'messages': formatted.messages,
-      }),
+      data: jsonEncode(payload.body),
     );
 
     final data = response.data;
@@ -51,7 +51,12 @@ class AnthropicProvider implements LlmProvider {
     required LlmConfig config,
     List<MessageAttachment>? attachments,
   }) async* {
-    final formatted = _formatMessages(messages, attachments);
+    final payload = buildAnthropicMessagesRequest(
+      messages: messages,
+      config: config,
+      attachments: attachments,
+      stream: true,
+    );
 
     final response = await _dio.post(
       _joinVersionedPath(_baseUrl(config), '/v1/messages'),
@@ -63,85 +68,11 @@ class AnthropicProvider implements LlmProvider {
         },
         responseType: ResponseType.stream,
       ),
-      data: jsonEncode({
-        'model': config.model,
-        'max_tokens': config.maxTokens,
-        'temperature': config.temperature,
-        'system': formatted.systemPrompt,
-        'messages': formatted.messages,
-        'stream': true,
-      }),
+      data: jsonEncode(payload.body),
     );
 
     final stream = response.data.stream as Stream<List<int>>;
-    String buffer = '';
-
-    await for (final text in utf8.decoder.bind(stream)) {
-      buffer += text;
-      final lines = buffer.split('\n');
-      buffer = lines.removeLast();
-
-      for (final line in lines) {
-        if (line.startsWith('data: ')) {
-          final data = line.substring(6).trim();
-          try {
-            final json = jsonDecode(data);
-            if (json['type'] == 'content_block_delta') {
-              yield ChatChunk(content: json['delta']['text'] as String);
-            } else if (json['type'] == 'message_stop') {
-              yield const ChatChunk(content: '', isDone: true);
-              return;
-            }
-          } catch (_) {}
-        }
-      }
-    }
-  }
-
-  _FormattedMessages _formatMessages(
-    List<Message> messages,
-    List<MessageAttachment>? attachments,
-  ) {
-    String? systemPrompt;
-    final List<Map<String, dynamic>> formattedMessages = [];
-    final lastUserIndex = messages.lastIndexWhere(
-      (message) => message.role == MessageRole.user,
-    );
-
-    for (var i = 0; i < messages.length; i++) {
-      final msg = messages[i];
-      if (msg.role == MessageRole.system) {
-        systemPrompt = msg.content;
-      } else {
-        final currentAttachments = i == lastUserIndex ? attachments : null;
-        formattedMessages.add({
-          'role': msg.role.name,
-          'content':
-              msg.role == MessageRole.user &&
-                  currentAttachments != null &&
-                  currentAttachments.isNotEmpty
-              ? [
-                  {'type': 'text', 'text': msg.content},
-                  ...currentAttachments.map(
-                    (a) => {
-                      'type': 'image',
-                      'source': {
-                        'type': 'base64',
-                        'media_type': a.mimeType,
-                        'data': a.path,
-                      },
-                    },
-                  ),
-                ]
-              : msg.content,
-        });
-      }
-    }
-
-    return _FormattedMessages(
-      systemPrompt: systemPrompt ?? '',
-      messages: formattedMessages,
-    );
+    yield* parseAnthropicMessagesStream(stream);
   }
 
   String _baseUrl(LlmConfig config) {
@@ -162,14 +93,4 @@ class AnthropicProvider implements LlmProvider {
     }
     return '$normalized$path';
   }
-}
-
-class _FormattedMessages {
-  final String systemPrompt;
-  final List<Map<String, dynamic>> messages;
-
-  const _FormattedMessages({
-    required this.systemPrompt,
-    required this.messages,
-  });
 }

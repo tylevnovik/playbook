@@ -4,6 +4,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../domain/entities/message.dart';
 import '../../../domain/entities/llm_config.dart';
 import 'llm_provider.dart';
+import 'provider_payloads.dart';
+import 'provider_stream_parsers.dart';
 
 class OpenAiProvider implements LlmProvider {
   final Dio _dio;
@@ -24,12 +26,13 @@ class OpenAiProvider implements LlmProvider {
           'Content-Type': 'application/json',
         },
       ),
-      data: jsonEncode({
-        'model': config.model,
-        'messages': _formatMessages(messages, attachments),
-        'temperature': config.temperature,
-        'max_tokens': config.maxTokens,
-      }),
+      data: jsonEncode(
+        buildOpenAiChatRequest(
+          messages: messages,
+          config: config,
+          attachments: attachments,
+        ),
+      ),
     );
 
     final data = response.data;
@@ -54,77 +57,18 @@ class OpenAiProvider implements LlmProvider {
         },
         responseType: ResponseType.stream,
       ),
-      data: jsonEncode({
-        'model': config.model,
-        'messages': _formatMessages(messages, attachments),
-        'temperature': config.temperature,
-        'max_tokens': config.maxTokens,
-        'stream': true,
-      }),
+      data: jsonEncode(
+        buildOpenAiChatRequest(
+          messages: messages,
+          config: config,
+          attachments: attachments,
+          stream: true,
+        ),
+      ),
     );
 
     final stream = response.data.stream as Stream<List<int>>;
-    String buffer = '';
-
-    await for (final text in utf8.decoder.bind(stream)) {
-      buffer += text;
-      final lines = buffer.split('\n');
-      buffer = lines.removeLast();
-
-      for (final line in lines) {
-        if (line.startsWith('data: ')) {
-          final data = line.substring(6).trim();
-          if (data == '[DONE]') {
-            yield const ChatChunk(content: '', isDone: true);
-            return;
-          }
-          try {
-            final json = jsonDecode(data);
-            final delta = json['choices'][0]['delta'];
-            if (delta != null && delta['content'] != null) {
-              yield ChatChunk(content: delta['content'] as String);
-            }
-          } catch (_) {}
-        }
-      }
-    }
-  }
-
-  List<Map<String, dynamic>> _formatMessages(
-    List<Message> messages,
-    List<MessageAttachment>? attachments,
-  ) {
-    final lastUserIndex = messages.lastIndexWhere(
-      (message) => message.role == MessageRole.user,
-    );
-    return [
-      for (var i = 0; i < messages.length; i++)
-        _formatMessage(messages[i], i == lastUserIndex ? attachments : null),
-    ];
-  }
-
-  Map<String, dynamic> _formatMessage(
-    Message m,
-    List<MessageAttachment>? attachments,
-  ) {
-    final msg = <String, dynamic>{
-      'role': m.role.name,
-      'content':
-          m.role == MessageRole.user &&
-              attachments != null &&
-              attachments.isNotEmpty
-          ? [
-              {'type': 'text', 'text': m.content},
-              ...attachments.map(
-                (a) => {
-                  'type': 'image_url',
-                  'image_url': {'url': 'data:${a.mimeType};base64,${a.path}'},
-                },
-              ),
-            ]
-          : m.content,
-    };
-    return msg;
+    yield* parseOpenAiChatStream(stream);
   }
 
   String _baseUrl(LlmConfig config) {

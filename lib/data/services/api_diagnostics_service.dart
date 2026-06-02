@@ -54,10 +54,7 @@ class ApiDiagnosticsService {
         LlmProviderType.mimo ||
         LlmProviderType.tokenPlan ||
         LlmProviderType.deepseek => await _dio.get(
-          _joinOpenAiCompatiblePath(
-            baseUrl,
-            'models',
-          ),
+          _joinOpenAiCompatiblePath(baseUrl, 'models'),
           options: Options(headers: _openAiHeaders(apiKey)),
         ),
         LlmProviderType.anthropic => await _dio.get(
@@ -242,7 +239,8 @@ class ApiDiagnosticsService {
         AppConstants.defaultAnthropicMaxResponseTokens,
       LlmProviderType.gemini => AppConstants.defaultGeminiMaxResponseTokens,
       LlmProviderType.mimo => AppConstants.defaultMimoMaxResponseTokens,
-      LlmProviderType.tokenPlan => AppConstants.defaultTokenPlanMaxResponseTokens,
+      LlmProviderType.tokenPlan =>
+        AppConstants.defaultTokenPlanMaxResponseTokens,
       LlmProviderType.deepseek => AppConstants.defaultDeepseekMaxResponseTokens,
     };
   }

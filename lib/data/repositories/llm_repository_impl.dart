@@ -89,7 +89,8 @@ class LlmRepositoryImpl implements LlmRepository {
         id: 'summary_prompt',
         chatId: '',
         role: MessageRole.user,
-        content: 'Please summarize the key events, facts, relationships and themes of the conversation so far in about 200 words. Keep it structured and bulleted.',
+        content:
+            'Please summarize the key events, facts, relationships and themes of the conversation so far in about 200 words. Keep it structured and bulleted.',
         createdAt: DateTime.now(),
       );
       final response = await provider.sendMessage(
