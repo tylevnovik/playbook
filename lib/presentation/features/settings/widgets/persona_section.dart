@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../domain/entities/persona.dart';
+import '../../../common/widgets/adaptive_image.dart';
 
 class PersonaSection extends StatelessWidget {
   final List<UserPersona> personas;
@@ -85,6 +89,18 @@ class PersonaSection extends StatelessWidget {
     final descriptionController = TextEditingController(
       text: persona.description,
     );
+    String? avatarPath = persona.avatarPath;
+
+    Future<void> pickAvatar(StateSetter setDialogState) async {
+      final picker = ImagePicker();
+      final image = await picker.pickImage(source: ImageSource.gallery);
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      final mimeType = image.mimeType ?? _mimeTypeFromPath(image.path);
+      setDialogState(() {
+        avatarPath = 'data:$mimeType;base64,${base64Encode(bytes)}';
+      });
+    }
 
     void save(BuildContext dialogContext) {
       final name = nameController.text.trim();
@@ -92,6 +108,8 @@ class PersonaSection extends StatelessWidget {
       final savedPersona = persona.copyWith(
         name: name,
         description: descriptionController.text.trim(),
+        avatarPath: avatarPath,
+        clearAvatarPath: avatarPath == null,
       );
       if (isNew) {
         onAddPersona(savedPersona);
@@ -103,46 +121,101 @@ class PersonaSection extends StatelessWidget {
 
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(loc.get('editPersona')),
-        content: SizedBox(
-          width: 520,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                autofocus: true,
-                decoration: InputDecoration(labelText: loc.get('personaName')),
-                onSubmitted: (_) => save(dialogContext),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final theme = Theme.of(context);
+          final hasAvatar = avatarPath != null && avatarPath!.trim().isNotEmpty;
+          return AlertDialog(
+            title: Text(loc.get('editPersona')),
+            content: SizedBox(
+              width: 520,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 32,
+                        backgroundColor: theme.colorScheme.tertiaryContainer,
+                        backgroundImage: adaptiveImageProvider(avatarPath),
+                        child: hasAvatar
+                            ? null
+                            : Text(
+                                persona.name.isEmpty
+                                    ? '?'
+                                    : persona.name[0].toUpperCase(),
+                                style: TextStyle(
+                                  color: theme.colorScheme.onTertiaryContainer,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(width: 12),
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(loc.get('tapToChangeAvatar')),
+                        onPressed: () => pickAvatar(setDialogState),
+                      ),
+                      if (hasAvatar) ...[
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: loc.get('removeAvatar'),
+                          onPressed: () {
+                            setDialogState(() {
+                              avatarPath = null;
+                            });
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nameController,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: loc.get('personaName'),
+                    ),
+                    onSubmitted: (_) => save(dialogContext),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: descriptionController,
+                    minLines: 4,
+                    maxLines: 6,
+                    decoration: InputDecoration(
+                      labelText: loc.get('personaDescription'),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descriptionController,
-                minLines: 4,
-                maxLines: 6,
-                decoration: InputDecoration(
-                  labelText: loc.get('personaDescription'),
-                ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(loc.get('cancel')),
+              ),
+              FilledButton(
+                onPressed: () => save(dialogContext),
+                child: Text(loc.get('save')),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(loc.get('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => save(dialogContext),
-            child: Text(loc.get('save')),
-          ),
-        ],
+          );
+        },
       ),
     ).whenComplete(() {
       nameController.dispose();
       descriptionController.dispose();
     });
+  }
+
+  String _mimeTypeFromPath(String path) {
+    final lower = path.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return 'image/jpeg';
   }
 }
 
@@ -165,14 +238,19 @@ class _PersonaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final loc = AppLocalizations.of(context)!;
+    final hasAvatar =
+        persona.avatarPath != null && persona.avatarPath!.trim().isNotEmpty;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
         backgroundColor: theme.colorScheme.tertiaryContainer,
-        child: Text(
-          persona.name.isEmpty ? '?' : persona.name[0].toUpperCase(),
-          style: TextStyle(color: theme.colorScheme.onTertiaryContainer),
-        ),
+        backgroundImage: adaptiveImageProvider(persona.avatarPath),
+        child: hasAvatar
+            ? null
+            : Text(
+                persona.name.isEmpty ? '?' : persona.name[0].toUpperCase(),
+                style: TextStyle(color: theme.colorScheme.onTertiaryContainer),
+              ),
       ),
       title: Row(
         children: [

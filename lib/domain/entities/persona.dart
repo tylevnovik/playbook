@@ -21,12 +21,13 @@ class UserPersona extends Equatable {
     String? description,
     String? avatarPath,
     bool? isBuiltIn,
+    bool clearAvatarPath = false,
   }) {
     return UserPersona(
       id: id ?? this.id,
       name: name ?? this.name,
       description: description ?? this.description,
-      avatarPath: avatarPath ?? this.avatarPath,
+      avatarPath: clearAvatarPath ? null : avatarPath ?? this.avatarPath,
       isBuiltIn: isBuiltIn ?? this.isBuiltIn,
     );
   }
