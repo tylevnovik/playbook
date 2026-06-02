@@ -46,4 +46,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Include top_p/top_k, frequency/presence penalty, and seed in provider payloads where supported.
 - [x] Expose sampler controls in provider settings with localized labels.
 - [x] Add payload tests for sampler parameter emission.
-- [ ] Run verification and commit this provider batch before continuing the roadmap.
+- [x] Run verification and commit this provider batch before continuing the roadmap.
