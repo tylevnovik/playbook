@@ -323,6 +323,42 @@ class WorldBookRepositoryImpl implements WorldBookRepository {
             'source_format': 'sillytavern_world_info',
             'primary_keywords': primaryKeywords,
             'secondary_keywords': secondaryKeywords,
+            'constant':
+                _readBool(entryMap['constant']) ??
+                (keywords.isEmpty || _hasAlwaysKeyword(keywords)),
+            'selective':
+                _readBool(entryMap['selective']) ??
+                secondaryKeywords.isNotEmpty,
+            'primary_logic': _readLogic(
+              entryMap['primaryLogic'] ?? entryMap['logic'],
+            ),
+            'secondary_logic': _readLogic(
+              entryMap['secondaryLogic'] ?? entryMap['selectiveLogic'],
+            ),
+            'case_sensitive':
+                _readBool(
+                  entryMap['case_sensitive'] ?? entryMap['caseSensitive'],
+                ) ??
+                false,
+            'match_whole_words':
+                _readBool(
+                  entryMap['match_whole_words'] ??
+                      entryMap['matchWholeWords'] ??
+                      entryMap['whole_word'],
+                ) ??
+                false,
+            'use_probability': _readBool(entryMap['useProbability']) ?? false,
+            'probability': _readInt(entryMap['probability'], fallback: 100),
+            'scan_depth': _readInt(
+              entryMap['scan_depth'] ??
+                  entryMap['scanDepth'] ??
+                  entryMap['depth'],
+              fallback: 4,
+            ),
+            'position': _readInt(entryMap['position'], fallback: 0),
+            'delay': _readInt(entryMap['delay'], fallback: 0),
+            'cooldown': _readInt(entryMap['cooldown'], fallback: 0),
+            'sticky': _readInt(entryMap['sticky'], fallback: 0),
             'raw': entryMap,
           },
           createdAt: now,
@@ -363,6 +399,29 @@ class WorldBookRepositoryImpl implements WorldBookRepository {
       final raw = metadata['raw'] is Map
           ? Map<String, dynamic>.from(metadata['raw'] as Map)
           : const <String, dynamic>{};
+      final constant =
+          _readBool(metadata['constant'] ?? raw['constant']) ??
+          _hasAlwaysKeyword(entry.keywords);
+      final selective =
+          _readBool(metadata['selective'] ?? raw['selective']) ??
+          secondaryKeywords.isNotEmpty;
+      final caseSensitive =
+          _readBool(
+            metadata['case_sensitive'] ??
+                raw['case_sensitive'] ??
+                raw['caseSensitive'],
+          ) ??
+          false;
+      final matchWholeWords =
+          _readBool(
+            metadata['match_whole_words'] ??
+                raw['match_whole_words'] ??
+                raw['matchWholeWords'],
+          ) ??
+          false;
+      final useProbability =
+          _readBool(metadata['use_probability'] ?? raw['useProbability']) ??
+          false;
 
       entryPayload['$i'] = {
         ...raw,
@@ -371,14 +430,23 @@ class WorldBookRepositoryImpl implements WorldBookRepository {
         'keysecondary': secondaryKeywords,
         'comment': entry.name,
         'content': entry.content,
-        'constant': raw['constant'] ?? _hasAlwaysKeyword(entry.keywords),
-        'selective': raw['selective'] ?? !_hasAlwaysKeyword(entry.keywords),
+        'constant': constant,
+        'selective': selective,
+        'primaryLogic':
+            metadata['primary_logic'] ?? raw['primaryLogic'] ?? 'any',
+        'selectiveLogic':
+            metadata['secondary_logic'] ?? raw['selectiveLogic'] ?? 'any',
+        'case_sensitive': caseSensitive,
+        'matchWholeWords': matchWholeWords,
         'order': entry.priority,
         'disable': !entry.enabled,
         'position': raw['position'] ?? 0,
-        'probability': raw['probability'] ?? 100,
-        'useProbability': raw['useProbability'] ?? false,
-        'depth': raw['depth'] ?? 4,
+        'probability': metadata['probability'] ?? raw['probability'] ?? 100,
+        'useProbability': useProbability,
+        'depth': metadata['scan_depth'] ?? raw['depth'] ?? 4,
+        'delay': metadata['delay'] ?? raw['delay'] ?? 0,
+        'cooldown': metadata['cooldown'] ?? raw['cooldown'] ?? 0,
+        'sticky': metadata['sticky'] ?? raw['sticky'] ?? 0,
         'group':
             raw['group'] ?? (entry.category == 'general' ? '' : entry.category),
         'extensions': {
@@ -453,6 +521,27 @@ class WorldBookRepositoryImpl implements WorldBookRepository {
     if (value is num) return value.toInt();
     if (value is String) return int.tryParse(value) ?? fallback;
     return fallback;
+  }
+
+  bool? _readBool(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final normalized = value.toLowerCase().trim();
+      if (['true', '1', 'yes', 'on'].contains(normalized)) return true;
+      if (['false', '0', 'no', 'off'].contains(normalized)) return false;
+    }
+    return null;
+  }
+
+  String _readLogic(Object? value) {
+    if (value is num) return value == 1 ? 'all' : 'any';
+    if (value is String) {
+      final normalized = value.toLowerCase().trim();
+      if (normalized.contains('all') || normalized == 'and') return 'all';
+      if (normalized.contains('any') || normalized == 'or') return 'any';
+    }
+    return 'any';
   }
 
   bool _hasAlwaysKeyword(List<String> keywords) {

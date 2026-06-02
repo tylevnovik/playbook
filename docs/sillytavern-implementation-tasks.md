@@ -23,3 +23,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add settings UI for Persona creation, editing, deletion, and default selection.
 - [x] Add focused Persona tests and run analyze/test/build verification for this batch.
 - [x] Commit the Persona batch as a small checkpoint before continuing the roadmap.
+
+## Batch 3: World Book Advanced Trigger Engine
+
+- [x] Add advanced World Info trigger matching for secondary keywords and any/all logic.
+- [x] Add case-sensitive, whole-word, constant/selective, and probability-aware entry matching.
+- [x] Preserve and export SillyTavern trigger controls in world-book metadata.
+- [x] Add focused DAO/repository tests for advanced world-book triggers.
+- [ ] Run focused verification and commit this engine batch before exposing UI controls.
