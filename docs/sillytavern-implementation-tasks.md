@@ -166,3 +166,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add focused persistence and snapshot tests for background settings.
 - [x] Run focused tests, analyze, full tests, and debug builds for this batch.
 - [x] Commit this chat background batch before continuing the roadmap.
+
+## Batch 21: Gallery Asset Chat Attachments
+
+- [x] Add a reusable gallery asset to message attachment conversion helper.
+- [x] Add a chat input gallery picker for saved gallery assets.
+- [x] Thread media assets from chat session state into chat input.
+- [x] Add focused attachment conversion tests.
+- [x] Run focused tests, analyze, full tests, and debug builds for this batch.
+- [x] Commit this gallery attachment batch before continuing the roadmap.
