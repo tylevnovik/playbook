@@ -149,3 +149,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Insert before-position entries before recent chat history and after-position entries after recent history.
 - [x] Add focused prompt ordering tests and run verification.
 - [x] Commit this world-book position batch before continuing the roadmap.
+
+## Batch 19: Provider Logit Bias Controls
+
+- [x] Add logit_bias map support to LLM config/provider profiles with JSON persistence.
+- [x] Emit logit_bias for OpenAI-compatible provider payloads when configured.
+- [x] Expose logit_bias editing in provider settings as token=bias lines.
+- [x] Add focused logit bias persistence/payload tests and run verification.
+- [x] Commit this provider logit bias batch before continuing the roadmap.
