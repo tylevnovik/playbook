@@ -16,19 +16,13 @@ class LoadCharacter {
 
   Future<Either<Failure, (Chat, List<Character>)>> call(String chatId) async {
     final chatResult = await chatRepository.getChat(chatId);
-    return await chatResult.fold(
-      (failure) => Left(failure),
-      (chat) async {
-        final List<Character> characters = [];
-        for (final charId in chat.characterIds) {
-          final charResult = await characterRepository.getCharacter(charId);
-          charResult.fold(
-            (_) => null,
-            (char) => characters.add(char),
-          );
-        }
-        return Right((chat, characters));
-      },
-    );
+    return await chatResult.fold((failure) => Left(failure), (chat) async {
+      final List<Character> characters = [];
+      for (final charId in chat.characterIds) {
+        final charResult = await characterRepository.getCharacter(charId);
+        charResult.fold((_) => null, (char) => characters.add(char));
+      }
+      return Right((chat, characters));
+    });
   }
 }

@@ -78,13 +78,6 @@ class UpdateChatWorldBooks extends ChatEvent {
   List<Object?> get props => [worldBookIds];
 }
 
-class SetActiveCharacter extends ChatEvent {
-  final String characterId;
-  SetActiveCharacter(this.characterId);
-  @override
-  List<Object?> get props => [characterId];
-}
-
 class AddStoryState extends ChatEvent {
   final StoryStateCategory category;
   final String? targetId;
@@ -129,6 +122,35 @@ class DeleteMessage extends ChatEvent {
   DeleteMessage(this.messageId);
   @override
   List<Object?> get props => [messageId];
+}
+
+class DeleteMessageDescendants extends ChatEvent {
+  final String messageId;
+  DeleteMessageDescendants(this.messageId);
+  @override
+  List<Object?> get props => [messageId];
+}
+
+class RegenerateAssistantReply extends ChatEvent {
+  final String messageId;
+  final double? temperature;
+  final int? maxTokens;
+  final String? systemPromptOverride;
+
+  RegenerateAssistantReply(
+    this.messageId, {
+    this.temperature,
+    this.maxTokens,
+    this.systemPromptOverride,
+  });
+
+  @override
+  List<Object?> get props => [
+    messageId,
+    temperature,
+    maxTokens,
+    systemPromptOverride,
+  ];
 }
 
 class RewriteMessage extends ChatEvent {

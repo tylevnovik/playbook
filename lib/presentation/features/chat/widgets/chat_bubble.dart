@@ -18,6 +18,11 @@ class ChatBubble extends StatefulWidget {
   final VoidCallback? onNextBranch;
   final VoidCallback? onToggleCanon;
   final VoidCallback? onDeleteMessage;
+  final VoidCallback? onContinueFromHere;
+  final VoidCallback? onRegenerateReply;
+  final VoidCallback? onCompareBranches;
+  final VoidCallback? onSuggestMemory;
+  final VoidCallback? onDeleteDescendants;
   final Function(String newContent)? onEditMessage;
   final Function(String selectedText, String instruction, String? senderId)?
   onRewrite;
@@ -36,6 +41,11 @@ class ChatBubble extends StatefulWidget {
     this.onNextBranch,
     this.onToggleCanon,
     this.onDeleteMessage,
+    this.onContinueFromHere,
+    this.onRegenerateReply,
+    this.onCompareBranches,
+    this.onSuggestMemory,
+    this.onDeleteDescendants,
     this.onEditMessage,
     this.onRewrite,
     this.onExtractToWorldBook,
@@ -255,6 +265,8 @@ class _ChatBubbleState extends State<ChatBubble> {
                     },
                   ),
                   const SizedBox(width: 8),
+                  _buildMoreActions(theme),
+                  const SizedBox(width: 8),
                   IconButton(
                     constraints: const BoxConstraints(),
                     padding: EdgeInsets.zero,
@@ -468,6 +480,8 @@ class _ChatBubbleState extends State<ChatBubble> {
                         },
                       ),
                       const SizedBox(width: 8),
+                      _buildMoreActions(theme),
+                      const SizedBox(width: 8),
                       IconButton(
                         constraints: const BoxConstraints(),
                         padding: EdgeInsets.zero,
@@ -509,6 +523,64 @@ class _ChatBubbleState extends State<ChatBubble> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildMoreActions(ThemeData theme) {
+    final loc = AppLocalizations.of(context)!;
+    return PopupMenuButton<String>(
+      tooltip: loc.get('moreMessageActions'),
+      icon: Icon(
+        Icons.more_horiz,
+        size: 14,
+        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+      ),
+      onSelected: (value) {
+        switch (value) {
+          case 'continue':
+            widget.onContinueFromHere?.call();
+            break;
+          case 'regenerate':
+            widget.onRegenerateReply?.call();
+            break;
+          case 'compare':
+            widget.onCompareBranches?.call();
+            break;
+          case 'memory':
+            widget.onSuggestMemory?.call();
+            break;
+          case 'delete_descendants':
+            widget.onDeleteDescendants?.call();
+            break;
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'continue',
+          enabled: widget.onContinueFromHere != null,
+          child: Text(loc.get('continueFromHere')),
+        ),
+        PopupMenuItem(
+          value: 'regenerate',
+          enabled: widget.onRegenerateReply != null,
+          child: Text(loc.get('regenerateReply')),
+        ),
+        PopupMenuItem(
+          value: 'compare',
+          enabled: widget.onCompareBranches != null,
+          child: Text(loc.get('compareBranches')),
+        ),
+        PopupMenuItem(
+          value: 'memory',
+          enabled: widget.onSuggestMemory != null,
+          child: Text(loc.get('suggestMemory')),
+        ),
+        PopupMenuItem(
+          value: 'delete_descendants',
+          enabled: widget.onDeleteDescendants != null,
+          child: Text(loc.get('deleteFollowingBranches')),
+        ),
+      ],
     );
   }
 

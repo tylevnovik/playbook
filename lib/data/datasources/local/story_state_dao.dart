@@ -28,12 +28,7 @@ class StoryStateDao {
 
   Future<void> update(String id, Map<String, dynamic> data) async {
     final db = await DatabaseService.database;
-    await db.update(
-      'story_states',
-      data,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.update('story_states', data, where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> delete(String id) async {

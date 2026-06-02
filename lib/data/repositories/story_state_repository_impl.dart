@@ -11,7 +11,9 @@ class StoryStateRepositoryImpl implements StoryStateRepository {
   StoryStateRepositoryImpl(this._dao);
 
   @override
-  Future<Either<Failure, List<StoryState>>> getStoryStates(String chatId) async {
+  Future<Either<Failure, List<StoryState>>> getStoryStates(
+    String chatId,
+  ) async {
     try {
       final maps = await _dao.getByChatId(chatId);
       return Right(maps.map(StoryStateModel.fromMap).toList());

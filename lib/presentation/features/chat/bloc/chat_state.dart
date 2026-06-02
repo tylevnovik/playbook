@@ -23,7 +23,6 @@ class ChatLoaded extends ChatState {
   final List<Message> messages;
   final Map<String, List<Message>> branches; // Maps parentId to children
   final String? currentLeafMessageId;
-  final String? activeCharacterId;
   final List<StoryState> storyStates;
   final String username;
   final bool isSending;
@@ -38,7 +37,6 @@ class ChatLoaded extends ChatState {
     required this.messages,
     required this.branches,
     this.currentLeafMessageId,
-    this.activeCharacterId,
     this.storyStates = const [],
     this.username = 'User',
     this.isSending = false,
@@ -54,7 +52,6 @@ class ChatLoaded extends ChatState {
     List<Message>? messages,
     Map<String, List<Message>>? branches,
     String? currentLeafMessageId,
-    String? activeCharacterId,
     List<StoryState>? storyStates,
     String? username,
     bool? isSending,
@@ -72,7 +69,6 @@ class ChatLoaded extends ChatState {
       messages: messages ?? this.messages,
       branches: branches ?? this.branches,
       currentLeafMessageId: currentLeafMessageId ?? this.currentLeafMessageId,
-      activeCharacterId: activeCharacterId ?? this.activeCharacterId,
       storyStates: storyStates ?? this.storyStates,
       username: username ?? this.username,
       isSending: isSending ?? this.isSending,
@@ -92,7 +88,6 @@ class ChatLoaded extends ChatState {
     messages,
     branches,
     currentLeafMessageId,
-    activeCharacterId,
     storyStates,
     username,
     isSending,

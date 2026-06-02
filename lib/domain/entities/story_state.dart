@@ -48,12 +48,12 @@ class StoryState extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        chatId,
-        category,
-        targetId,
-        content,
-        isActive,
-        updatedAt,
-      ];
+    id,
+    chatId,
+    category,
+    targetId,
+    content,
+    isActive,
+    updatedAt,
+  ];
 }

@@ -6,10 +6,14 @@ class MessageModel {
     List<MessageAttachment>? attachments;
     if (map['attachments'] != null) {
       final List<dynamic> list = jsonDecode(map['attachments'] as String);
-      attachments = list.map((a) => MessageAttachment(
-        path: a['path'] as String,
-        mimeType: a['mime_type'] as String,
-      )).toList();
+      attachments = list
+          .map(
+            (a) => MessageAttachment(
+              path: a['path'] as String,
+              mimeType: a['mime_type'] as String,
+            ),
+          )
+          .toList();
     }
 
     return Message(
@@ -34,10 +38,11 @@ class MessageModel {
       'role': message.role.name,
       'content': message.content,
       'attachments': message.attachments != null
-          ? jsonEncode(message.attachments!.map((a) => {
-              'path': a.path,
-              'mime_type': a.mimeType,
-            }).toList())
+          ? jsonEncode(
+              message.attachments!
+                  .map((a) => {'path': a.path, 'mime_type': a.mimeType})
+                  .toList(),
+            )
           : null,
       'tokens_used': message.tokensUsed,
       'created_at': message.createdAt.toIso8601String(),

@@ -80,18 +80,25 @@ class WorldBookDao {
 
     for (final entry in entries) {
       final keywords = _decodeKeywords(entry['keywords'] as String);
+      final hasExcludedKeyword = keywords.any((keyword) {
+        final normalizedKeyword = keyword.toLowerCase().trim();
+        if (!_isExclusionKeyword(normalizedKeyword)) return false;
+        final exclusion = normalizedKeyword.substring(1).trim();
+        return exclusion.isNotEmpty &&
+            _countMatches(normalizedText, exclusion) > 0;
+      });
+      if (hasExcludedKeyword) continue;
+
       var score = 0;
       for (final keyword in keywords) {
         final normalizedKeyword = keyword.toLowerCase();
+        if (_isExclusionKeyword(normalizedKeyword)) continue;
         if (_isAlwaysOnKeyword(normalizedKeyword)) {
           score += 1000;
           continue;
         }
         if (normalizedKeyword.isEmpty) continue;
-        final matches = RegExp(
-          RegExp.escape(normalizedKeyword),
-          caseSensitive: false,
-        ).allMatches(normalizedText).length;
+        final matches = _countMatches(normalizedText, normalizedKeyword);
         score += matches * (normalizedKeyword.length >= 4 ? 2 : 1);
       }
       if (score > 0) {
@@ -134,5 +141,16 @@ class WorldBookDao {
         keyword == 'always' ||
         keyword == 'always-on' ||
         keyword == 'always_on';
+  }
+
+  bool _isExclusionKeyword(String keyword) {
+    return keyword.startsWith('!') || keyword.startsWith('-');
+  }
+
+  int _countMatches(String normalizedText, String normalizedKeyword) {
+    return RegExp(
+      RegExp.escape(normalizedKeyword),
+      caseSensitive: false,
+    ).allMatches(normalizedText).length;
   }
 }

@@ -4,19 +4,19 @@ import 'package:collection/collection.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/localization/app_localizations.dart';
-import '../../../domain/entities/character.dart';
 import '../../../domain/entities/message.dart';
+import '../../../domain/entities/story_state.dart';
+import '../../../domain/usecases/build_prompt_preview.dart';
 import '../../../domain/usecases/load_character.dart';
 import '../../../domain/usecases/manage_chat.dart';
-import '../../../domain/usecases/build_prompt.dart';
+import '../../../domain/usecases/rewrite_chat_message.dart';
+import '../../../domain/usecases/stream_chat_message.dart';
 import '../../../domain/repositories/story_state_repository.dart';
 import '../../../domain/repositories/settings_repository.dart';
-import '../../../domain/repositories/llm_repository.dart';
 import '../../../domain/repositories/world_book_repository.dart';
 import '../../common/widgets/desktop_chat_sidebar.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../../common/widgets/error_dialog.dart';
-import '../../common/widgets/adaptive_image.dart';
 import '../../common/utils/chat_display.dart';
 import '../home/bloc/home_bloc.dart';
 import 'bloc/chat_bloc.dart';
@@ -94,9 +94,9 @@ class _ChatPageState extends State<ChatPage> {
         manageChat: getIt<ManageChat>(),
         storyStateRepository: getIt<StoryStateRepository>(),
         settingsRepository: getIt<SettingsRepository>(),
-        llmRepository: getIt<LlmRepository>(),
         worldBookRepository: getIt<WorldBookRepository>(),
-        buildPrompt: getIt<BuildPrompt>(),
+        rewriteChatMessage: getIt<RewriteChatMessage>(),
+        streamChatMessage: getIt<StreamChatMessage>(),
       )..add(LoadChat(chatId: widget.chatId)),
       child: BlocConsumer<ChatBloc, ChatState>(
         listener: (context, state) {
@@ -155,20 +155,21 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     if (state is ChatLoaded) {
-      final activeCharId = state.activeCharacterId;
-      final activeChar =
-          state.characters.firstWhereOrNull((c) => c.id == activeCharId) ??
-          (state.characters.isNotEmpty ? state.characters.first : null);
       final messages = state.messages;
 
       return Scaffold(
         appBar: AppBar(
-          title: _buildAppBarTitle(context, state, activeChar),
+          title: _buildAppBarTitle(context, state),
           actions: [
             IconButton(
               icon: const Icon(Icons.edit_outlined),
               tooltip: loc.get('renameChat'),
               onPressed: () => _showRenameChatDialog(context, state),
+            ),
+            IconButton(
+              icon: const Icon(Icons.manage_search_outlined),
+              tooltip: loc.get('promptPreview'),
+              onPressed: () => _showPromptPreviewDialog(context, state),
             ),
             IconButton(
               icon: const Icon(Icons.psychology),
@@ -241,8 +242,7 @@ class _ChatPageState extends State<ChatPage> {
                       },
                     ),
             ),
-            if (state.characters.length > 1)
-              _buildCharacterSwitcher(context, state),
+            _buildDirectorControls(context, state),
             ChatInput(
               isSending: state.isSending,
               allAvailableCharacters: state.allAvailableCharacters,
@@ -306,10 +306,6 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     if (state is ChatLoaded) {
-      final activeCharId = state.activeCharacterId;
-      final activeChar =
-          state.characters.firstWhereOrNull((c) => c.id == activeCharId) ??
-          (state.characters.isNotEmpty ? state.characters.first : null);
       final messages = state.messages;
 
       return Row(
@@ -318,12 +314,17 @@ class _ChatPageState extends State<ChatPage> {
           Expanded(
             child: Scaffold(
               appBar: AppBar(
-                title: _buildAppBarTitle(context, state, activeChar),
+                title: _buildAppBarTitle(context, state),
                 actions: [
                   IconButton(
                     icon: const Icon(Icons.edit_outlined),
                     tooltip: loc.get('renameChat'),
                     onPressed: () => _showRenameChatDialog(context, state),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.manage_search_outlined),
+                    tooltip: loc.get('promptPreview'),
+                    onPressed: () => _showPromptPreviewDialog(context, state),
                   ),
                   IconButton(
                     icon: const Icon(Icons.psychology),
@@ -399,8 +400,7 @@ class _ChatPageState extends State<ChatPage> {
                             },
                           ),
                   ),
-                  if (state.characters.length > 1)
-                    _buildCharacterSwitcher(context, state),
+                  _buildDirectorControls(context, state),
                   ChatInput(
                     isSending: state.isSending,
                     allAvailableCharacters: state.allAvailableCharacters,
@@ -440,30 +440,380 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  Widget _buildAppBarTitle(
+  Widget _buildAppBarTitle(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final title = chatDisplayTitle(state.chat, loc);
+    final participantSummary = _participantSummary(context, state);
+    final participantTooltip = _participantTooltip(context, state);
+
+    return Tooltip(
+      message: participantTooltip,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Icon(
+                Icons.people_alt_outlined,
+                size: 13,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  participantSummary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _participantSummary(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    final names = state.characters
+        .map((character) => character.name.trim())
+        .where((name) => name.isNotEmpty)
+        .toList();
+    if (names.isEmpty) {
+      return loc.get('noParticipants');
+    }
+
+    final separator = loc.locale.languageCode == 'zh' ? '、' : ', ';
+    final visibleNames = names.take(2).join(separator);
+    if (names.length <= 2) {
+      return loc
+          .get('chatParticipantNames')
+          .replaceAll('{names}', visibleNames);
+    }
+
+    return loc
+        .get('chatParticipantNamesMore')
+        .replaceAll('{names}', visibleNames)
+        .replaceAll('{count}', '${names.length - 2}');
+  }
+
+  String _participantTooltip(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    final names = state.characters
+        .map((character) => character.name.trim())
+        .where((name) => name.isNotEmpty)
+        .toList();
+    if (names.isEmpty) {
+      return loc.get('noParticipants');
+    }
+
+    final separator = loc.locale.languageCode == 'zh' ? '、' : ', ';
+    return loc
+        .get('chatParticipantsTooltip')
+        .replaceAll('{names}', names.join(separator));
+  }
+
+  Widget _buildDirectorControls(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            ActionChip(
+              avatar: const Icon(Icons.record_voice_over_outlined, size: 16),
+              label: Text(loc.get('directorCharacterReply')),
+              onPressed: state.isSending
+                  ? null
+                  : () => _showCharacterDirectorDialog(context, state),
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.theater_comedy_outlined, size: 16),
+              label: Text(loc.get('directorNarrateOnly')),
+              onPressed: state.isSending
+                  ? null
+                  : () => _sendDirectorCommand(
+                      context,
+                      loc.get('directorNarrateOnlyPrompt'),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.playlist_add_outlined, size: 16),
+              label: Text(loc.get('directorContinue')),
+              onPressed: state.isSending
+                  ? null
+                  : () => _sendDirectorCommand(
+                      context,
+                      loc.get('directorContinuePrompt'),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.compress_outlined, size: 16),
+              label: Text(loc.get('directorRestrained')),
+              onPressed: state.isSending
+                  ? null
+                  : () => _sendDirectorCommand(
+                      context,
+                      loc.get('directorRestrainedPrompt'),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
+              label: Text(loc.get('directorDramatic')),
+              onPressed: state.isSending
+                  ? null
+                  : () => _sendDirectorCommand(
+                      context,
+                      loc.get('directorDramaticPrompt'),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _sendDirectorCommand(BuildContext context, String command) {
+    context.read<ChatBloc>().add(
+      SendChatMessage(
+        command,
+        temperature: _sessionSettingsTouched ? _temperature : null,
+        maxTokens: _sessionSettingsTouched ? _maxTokens : null,
+        systemPromptOverride: _sessionSettingsTouched
+            ? _systemPromptOverride
+            : null,
+      ),
+    );
+  }
+
+  void _showCharacterDirectorDialog(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    final characters = state.characters;
+    if (characters.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(loc.get('noParticipants'))));
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(loc.get('directorCharacterReply')),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: characters.length,
+              itemBuilder: (context, index) {
+                final character = characters[index];
+                return ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(character.name),
+                  subtitle: Text(
+                    character.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () {
+                    Navigator.pop(dialogContext);
+                    _sendDirectorCommand(
+                      context,
+                      loc
+                          .get('directorCharacterReplyPrompt')
+                          .replaceAll('{name}', character.name),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(loc.get('cancel')),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showPromptPreviewDialog(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    final previewFuture = getIt<BuildPromptPreview>()(
+      chat: state.chat,
+      characters: state.characters,
+      allAvailableCharacters: state.allAvailableCharacters,
+      messages: state.messages,
+      temperature: _sessionSettingsTouched ? _temperature : null,
+      maxTokens: _sessionSettingsTouched ? _maxTokens : null,
+      systemPromptOverride: _sessionSettingsTouched
+          ? _systemPromptOverride
+          : null,
+    );
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(loc.get('promptPreview')),
+          content: SizedBox(
+            width: 720,
+            child: FutureBuilder(
+              future: previewFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const SizedBox(
+                    height: 180,
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final result = snapshot.data;
+                if (result == null) {
+                  return Text(loc.get('promptPreviewFailed'));
+                }
+
+                return result.fold(
+                  (failure) => Text(failure.message),
+                  (preview) => _buildPromptPreviewContent(context, preview),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(loc.get('close')),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPromptPreviewContent(
     BuildContext context,
-    ChatLoaded state,
-    Character? activeChar,
+    PromptPreview preview,
   ) {
     final loc = AppLocalizations.of(context)!;
-    final title = chatDisplayTitle(state.chat, loc);
+    final theme = Theme.of(context);
 
-    return Row(
-      children: [
-        if (activeChar != null &&
-            activeChar.avatarPath != null &&
-            activeChar.avatarPath!.isNotEmpty) ...[
-          CircleAvatar(
-            backgroundImage: adaptiveImageProvider(activeChar.avatarPath),
-            radius: 18,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 560),
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Chip(label: Text(preview.config.model)),
+              Chip(label: Text(preview.promptPreset.name)),
+              Chip(
+                label: Text(
+                  loc
+                      .get('promptPreviewTemperature')
+                      .replaceAll(
+                        '{value}',
+                        preview.config.temperature.toStringAsFixed(1),
+                      ),
+                ),
+              ),
+              Chip(
+                label: Text(
+                  loc
+                      .get('promptPreviewTokens')
+                      .replaceAll('{count}', '${preview.estimatedTokens}'),
+                ),
+              ),
+              if (preview.config.stopStrings.isNotEmpty)
+                Chip(
+                  label: Text(
+                    loc
+                        .get('promptPreviewStopStrings')
+                        .replaceAll(
+                          '{count}',
+                          '${preview.config.stopStrings.length}',
+                        ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(width: 8),
+          const SizedBox(height: 12),
+          ...preview.sections.map((section) {
+            final title = _promptSectionTitle(context, section.id);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ExpansionTile(
+                initiallyExpanded: section.id == 'system',
+                title: Text(title),
+                subtitle: Text(
+                  '${loc.get('promptPreviewRole').replaceAll('{role}', section.role)} · '
+                  '${loc.get('promptPreviewSource').replaceAll('{source}', _promptSourceLabel(context, section.source))} · '
+                  '${loc.get('promptPreviewTokens').replaceAll('{count}', '${section.estimatedTokens}')}',
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SelectableText(
+                      section.content,
+                      style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
-        Flexible(
-          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      ],
+      ),
     );
+  }
+
+  String _promptSectionTitle(BuildContext context, String id) {
+    final loc = AppLocalizations.of(context)!;
+    return switch (id) {
+      'system' => loc.get('promptSectionSystem'),
+      'summary' => loc.get('promptSectionSummary'),
+      'world_context' => loc.get('promptSectionWorld'),
+      'story_states_context' => loc.get('promptSectionStoryStates'),
+      _ => loc.get('promptSectionRecentMessage'),
+    };
+  }
+
+  String _promptSourceLabel(BuildContext context, String source) {
+    final loc = AppLocalizations.of(context)!;
+    return switch (source) {
+      'prompt_preset' => loc.get('promptSourcePreset'),
+      'chat_summary' => loc.get('promptSourceSummary'),
+      'story_states' => loc.get('promptSourceStoryStates'),
+      'world_books' => loc.get('promptSourceWorldBooks'),
+      'conversation_history' => loc.get('promptSourceHistory'),
+      _ => source,
+    };
   }
 
   void _showRenameChatDialog(BuildContext context, ChatLoaded state) {
@@ -513,49 +863,6 @@ class _ChatPageState extends State<ChatPage> {
         );
       },
     ).whenComplete(titleController.dispose);
-  }
-
-  Widget _buildCharacterSwitcher(BuildContext context, ChatLoaded state) {
-    final theme = Theme.of(context);
-    final activeCharId = state.activeCharacterId;
-
-    return Container(
-      height: 60,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        border: Border(
-          top: BorderSide(color: theme.colorScheme.outlineVariant),
-          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-      ),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        children: state.characters.map((char) {
-          final isSelected = char.id == activeCharId;
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ChoiceChip(
-              avatar: CircleAvatar(
-                backgroundImage: adaptiveImageProvider(char.avatarPath),
-                child: char.avatarPath == null || char.avatarPath!.isEmpty
-                    ? Text(
-                        char.name.isNotEmpty ? char.name[0].toUpperCase() : '?',
-                      )
-                    : null,
-              ),
-              label: Text(char.name),
-              selected: isSelected,
-              onSelected: (selected) {
-                if (selected) {
-                  context.read<ChatBloc>().add(SetActiveCharacter(char.id));
-                }
-              },
-            ),
-          );
-        }).toList(),
-      ),
-    );
   }
 
   void _showExtractToWorldBookDialog(
@@ -739,6 +1046,30 @@ class _ChatPageState extends State<ChatPage> {
         );
       },
       onDeleteMessage: () => _confirmDeleteMessage(context, msg),
+      onContinueFromHere: () {
+        context.read<ChatBloc>().add(SwitchChatBranch(msg.id));
+      },
+      onRegenerateReply: () {
+        context.read<ChatBloc>().add(
+          RegenerateAssistantReply(
+            msg.id,
+            temperature: _sessionSettingsTouched ? _temperature : null,
+            maxTokens: _sessionSettingsTouched ? _maxTokens : null,
+            systemPromptOverride: _sessionSettingsTouched
+                ? _systemPromptOverride
+                : null,
+          ),
+        );
+      },
+      onCompareBranches: parentId == null || branchCount <= 1
+          ? null
+          : () => _showBranchCompareDialog(context, state, parentId),
+      onSuggestMemory: msg.content.trim().isEmpty
+          ? null
+          : () => _showMemorySuggestionDialog(context, state, msg),
+      onDeleteDescendants: (state.branches[msg.id] ?? const []).isEmpty
+          ? null
+          : () => _confirmDeleteDescendants(context, msg),
       onEditMessage: (newContent) {
         context.read<ChatBloc>().add(
           EditMessage(messageId: msg.id, newContent: newContent),
@@ -760,6 +1091,249 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  void _showBranchCompareDialog(
+    BuildContext context,
+    ChatLoaded state,
+    String parentId,
+  ) {
+    final loc = AppLocalizations.of(context)!;
+    final siblings = state.branches[parentId] ?? const <Message>[];
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(loc.get('compareBranches')),
+          content: SizedBox(
+            width: 720,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: siblings.length,
+              itemBuilder: (context, index) {
+                final sibling = siblings[index];
+                final isCurrent = state.messages.any(
+                  (message) => message.id == sibling.id,
+                );
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              loc
+                                  .get('branchNumber')
+                                  .replaceAll('{index}', '${index + 1}'),
+                            ),
+                            const SizedBox(width: 8),
+                            if (isCurrent)
+                              Chip(
+                                label: Text(loc.get('currentBranch')),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (sibling.isCanon)
+                              Chip(
+                                label: Text(loc.get('mainlineBranch')),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SelectableText(sibling.content, maxLines: 8),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton.icon(
+                              onPressed: () {
+                                Navigator.pop(dialogContext);
+                                context.read<ChatBloc>().add(
+                                  SwitchChatBranch(sibling.id),
+                                );
+                              },
+                              icon: const Icon(Icons.alt_route, size: 16),
+                              label: Text(loc.get('switchToBranch')),
+                            ),
+                            TextButton.icon(
+                              onPressed: () {
+                                context.read<ChatBloc>().add(
+                                  ToggleMessageCanon(
+                                    messageId: sibling.id,
+                                    isCanon: true,
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.push_pin_outlined,
+                                size: 16,
+                              ),
+                              label: Text(loc.get('pinMainline')),
+                            ),
+                            TextButton.icon(
+                              onPressed: siblings.length <= 1
+                                  ? null
+                                  : () {
+                                      Navigator.pop(dialogContext);
+                                      context.read<ChatBloc>().add(
+                                        DeleteMessage(sibling.id),
+                                      );
+                                    },
+                              icon: const Icon(Icons.delete_outline, size: 16),
+                              label: Text(loc.get('delete')),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(loc.get('close')),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showMemorySuggestionDialog(
+    BuildContext context,
+    ChatLoaded state,
+    Message message,
+  ) {
+    final loc = AppLocalizations.of(context)!;
+    final suggestions = _memorySuggestionsFor(message.content);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(loc.get('memorySuggestions')),
+          content: SizedBox(
+            width: 640,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: suggestions.length,
+              itemBuilder: (context, index) {
+                final suggestion = suggestions[index];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SelectableText(suggestion),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            FilledButton.tonalIcon(
+                              onPressed: () {
+                                context.read<ChatBloc>().add(
+                                  AddStoryState(
+                                    category: StoryStateCategory.event,
+                                    content: suggestion,
+                                  ),
+                                );
+                                Navigator.pop(dialogContext);
+                              },
+                              icon: const Icon(
+                                Icons.timeline_outlined,
+                                size: 16,
+                              ),
+                              label: Text(loc.get('saveAsStoryState')),
+                            ),
+                            FilledButton.tonalIcon(
+                              onPressed: () {
+                                context.read<ChatBloc>().add(
+                                  ImportExtractedEntities(
+                                    characters: const [],
+                                    entries: [
+                                      {
+                                        'name': _memoryTitle(suggestion),
+                                        'keywords': _memoryKeywords(suggestion),
+                                        'content': suggestion,
+                                        'category': 'general',
+                                        'priority': 10,
+                                      },
+                                    ],
+                                  ),
+                                );
+                                Navigator.pop(dialogContext);
+                              },
+                              icon: const Icon(
+                                Icons.menu_book_outlined,
+                                size: 16,
+                              ),
+                              label: Text(loc.get('saveToWorldBook')),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(loc.get('cancel')),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  List<String> _memorySuggestionsFor(String content) {
+    final cleaned = content
+        .replaceAll(RegExp(r'^\[[^\]]+\]:\s*', multiLine: true), '')
+        .replaceAll(RegExp(r'[*_`>#-]+'), '')
+        .replaceAll('\n', '。')
+        .trim();
+    final pieces = cleaned
+        .split(RegExp(r'[。！？!?；;]\s*'))
+        .map((piece) => piece.trim())
+        .where((piece) => piece.length >= 12)
+        .map(
+          (piece) =>
+              piece.length > 180 ? '${piece.substring(0, 177)}...' : piece,
+        )
+        .toList();
+    if (pieces.isEmpty && cleaned.isNotEmpty) {
+      return [
+        cleaned.length > 180 ? '${cleaned.substring(0, 177)}...' : cleaned,
+      ];
+    }
+    return pieces.take(5).toList();
+  }
+
+  String _memoryTitle(String text) {
+    final compact = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (compact.length <= 18) return compact;
+    return '${compact.substring(0, 18)}...';
+  }
+
+  List<String> _memoryKeywords(String text) {
+    final matches = RegExp(r'[A-Za-z0-9_\u4e00-\u9fa5]{2,}').allMatches(text);
+    final keywords = <String>[];
+    for (final match in matches) {
+      final keyword = match.group(0)!.trim();
+      if (keyword.length > 18) continue;
+      if (keywords.contains(keyword)) continue;
+      keywords.add(keyword);
+      if (keywords.length >= 4) break;
+    }
+    return keywords.isEmpty ? [_memoryTitle(text)] : keywords;
+  }
+
   void _confirmDeleteMessage(BuildContext context, Message message) {
     final loc = AppLocalizations.of(context)!;
     showDialog<void>(
@@ -776,6 +1350,35 @@ class _ChatPageState extends State<ChatPage> {
             onPressed: () {
               Navigator.pop(dialogContext);
               context.read<ChatBloc>().add(DeleteMessage(message.id));
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: Text(loc.get('delete')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteDescendants(BuildContext context, Message message) {
+    final loc = AppLocalizations.of(context)!;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.get('deleteFollowingBranches')),
+        content: Text(loc.get('confirmDeleteDescendants')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(loc.get('cancel')),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              context.read<ChatBloc>().add(
+                DeleteMessageDescendants(message.id),
+              );
             },
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,

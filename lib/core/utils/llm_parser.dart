@@ -25,11 +25,14 @@ class LlmParser {
       final match = speakerRegex.firstMatch(trimmedLine);
       if (match != null) {
         // If we had a previous speaker, save it if it has content
-        if (currentSpeaker != null && currentContent.toString().trim().isNotEmpty) {
-          blocks.add(ParsedBlock(
-            speakerName: currentSpeaker,
-            content: currentContent.toString().trim(),
-          ));
+        if (currentSpeaker != null &&
+            currentContent.toString().trim().isNotEmpty) {
+          blocks.add(
+            ParsedBlock(
+              speakerName: currentSpeaker,
+              content: currentContent.toString().trim(),
+            ),
+          );
           currentContent.clear();
         }
         currentSpeaker = match.group(1);
@@ -46,10 +49,12 @@ class LlmParser {
     }
 
     if (currentSpeaker != null && currentContent.toString().trim().isNotEmpty) {
-      blocks.add(ParsedBlock(
-        speakerName: currentSpeaker,
-        content: currentContent.toString().trim(),
-      ));
+      blocks.add(
+        ParsedBlock(
+          speakerName: currentSpeaker,
+          content: currentContent.toString().trim(),
+        ),
+      );
     }
     return blocks;
   }
