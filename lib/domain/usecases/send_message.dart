@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/error/failures.dart';
+import '../../core/utils/token_estimator.dart';
 import '../entities/message.dart';
 import '../entities/character.dart';
 import '../entities/persona.dart';
@@ -72,6 +73,7 @@ class SendMessage {
             role: MessageRole.user,
             content: content,
             attachments: attachments,
+            tokensUsed: TokenEstimator.estimate(content),
             createdAt: DateTime.now(),
             senderId: senderId,
           );
@@ -144,6 +146,7 @@ class SendMessage {
                       parentId: userMessage.id,
                       role: MessageRole.assistant,
                       content: responseContent,
+                      tokensUsed: TokenEstimator.estimate(responseContent),
                       createdAt: DateTime.now(),
                       senderId: allCharacters.length == 1
                           ? allCharacters.first.id

@@ -326,16 +326,30 @@ class _ChatBubbleState extends State<ChatBubble> {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2, left: 4, right: 4),
-                  child: Text(
-                    displayName,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: isUser
-                          ? (isUserImpersonating
-                                ? theme.colorScheme.secondary
-                                : theme.colorScheme.tertiary)
-                          : theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        displayName,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: isUser
+                              ? (isUserImpersonating
+                                    ? theme.colorScheme.secondary
+                                    : theme.colorScheme.tertiary)
+                              : theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (_tokenLabel(context) != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          _tokenLabel(context)!,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 if (_isEditing)
@@ -497,6 +511,14 @@ class _ChatBubbleState extends State<ChatBubble> {
     if (senderId == null || !senderId.startsWith('st:')) return null;
     final name = senderId.substring(3).trim();
     return name.isEmpty ? null : name;
+  }
+
+  String? _tokenLabel(BuildContext context) {
+    final tokens = widget.message.tokensUsed;
+    if (tokens == null || tokens <= 0) return null;
+    return AppLocalizations.of(
+      context,
+    )!.get('messageTokenCount').replaceAll('{count}', '$tokens');
   }
 
   Widget _buildBranchControls(

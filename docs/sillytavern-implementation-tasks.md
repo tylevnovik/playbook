@@ -95,3 +95,10 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add a chat input quick-reply picker with variable expansion.
 - [x] Add focused quick-reply tests and run verification.
 - [x] Commit this quick reply batch before continuing the roadmap.
+
+## Batch 12: Message Token Usage Estimates
+
+- [x] Store estimated token usage on user and assistant messages created by generation flows.
+- [x] Show compact token usage metadata on chat bubbles.
+- [x] Add focused token usage tests and run verification.
+- [ ] Commit this token usage batch before continuing the roadmap.

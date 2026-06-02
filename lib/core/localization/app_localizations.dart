@@ -364,6 +364,7 @@ class AppLocalizations {
       'generateAlternateReply': '生成候选回复',
       'suggestMemory': '提取记忆建议',
       'deleteFollowingBranches': '删除后续分支',
+      'messageTokenCount': '约 {count} tokens',
       'confirmDeleteMessage': '删除这条消息会同时删除它后续分支上的回复，是否继续？',
       'confirmDeleteDescendants': '删除这条消息之后的所有后续分支，是否继续？',
       'branchNumber': '分支 {index}',
@@ -759,6 +760,7 @@ class AppLocalizations {
       'generateAlternateReply': 'Generate alternate reply',
       'suggestMemory': 'Suggest memory',
       'deleteFollowingBranches': 'Delete following branches',
+      'messageTokenCount': '~{count} tokens',
       'confirmDeleteMessage':
           'Deleting this message also removes replies in its branch. Continue?',
       'confirmDeleteDescendants':

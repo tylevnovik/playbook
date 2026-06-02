@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/llm_parser.dart';
+import '../../core/utils/token_estimator.dart';
 import '../entities/character.dart';
 import '../entities/chat.dart';
 import '../entities/group_chat_control.dart';
@@ -69,6 +70,7 @@ class StreamChatMessage {
       role: MessageRole.user,
       content: content,
       attachments: attachments,
+      tokensUsed: TokenEstimator.estimate(content),
       createdAt: DateTime.now(),
       senderId: senderId,
     );
@@ -540,6 +542,7 @@ class StreamChatMessage {
           parentId: parentId,
           role: MessageRole.assistant,
           content: text,
+          tokensUsed: TokenEstimator.estimate(text),
           createdAt: startedAt,
           senderId: _fallbackAssistantSenderId(characters),
         ),
@@ -555,6 +558,7 @@ class StreamChatMessage {
           parentId: parentId,
           role: MessageRole.assistant,
           content: block.content,
+          tokensUsed: TokenEstimator.estimate(block.content),
           createdAt: startedAt,
           senderId: _senderIdForBlock(
             block,
@@ -577,6 +581,7 @@ class StreamChatMessage {
         parentId: currentParentId,
         role: MessageRole.assistant,
         content: block.content,
+        tokensUsed: TokenEstimator.estimate(block.content),
         createdAt: startedAt.add(Duration(milliseconds: i)),
         senderId: _senderIdForBlock(block, characters, allAvailableCharacters),
       );
