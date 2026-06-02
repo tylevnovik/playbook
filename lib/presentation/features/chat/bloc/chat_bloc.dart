@@ -179,6 +179,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         temperature: event.temperature,
         maxTokens: event.maxTokens,
         systemPromptOverride: event.systemPromptOverride,
+        groupChatControl: event.groupChatControl,
       )) {
         if (progress.isComplete) {
           await _loadMessagesAndBranches(
@@ -565,6 +566,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         temperature: event.temperature,
         maxTokens: event.maxTokens,
         systemPromptOverride: event.systemPromptOverride,
+        groupChatControl: event.groupChatControl,
       )) {
         if (progress.isComplete) {
           await _loadMessagesAndBranches(

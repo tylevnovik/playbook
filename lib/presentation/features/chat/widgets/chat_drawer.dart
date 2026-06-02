@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../domain/entities/character.dart';
+import '../../../../domain/entities/group_chat_control.dart';
 import '../../../../domain/entities/world_book.dart';
 import '../../../../domain/entities/story_state.dart';
 import '../../../common/widgets/adaptive_image.dart';
@@ -14,6 +15,10 @@ class ChatDrawer extends StatefulWidget {
   final List<String> selectedCharacterIds;
   final List<Character> allAvailableCharacters;
   final Function(List<String>) onCharactersChanged;
+  final GroupChatActivationMode initialGroupChatActivationMode;
+  final Set<String> initialDisabledGroupCharacterIds;
+  final Function(GroupChatActivationMode, Set<String>)
+  onGroupChatControlChanged;
 
   final List<String> selectedWorldBookIds;
   final List<WorldBook> allAvailableWorldBooks;
@@ -33,6 +38,9 @@ class ChatDrawer extends StatefulWidget {
     required this.selectedCharacterIds,
     required this.allAvailableCharacters,
     required this.onCharactersChanged,
+    this.initialGroupChatActivationMode = GroupChatActivationMode.natural,
+    this.initialDisabledGroupCharacterIds = const {},
+    required this.onGroupChatControlChanged,
     required this.selectedWorldBookIds,
     required this.allAvailableWorldBooks,
     required this.onWorldBooksChanged,
@@ -49,6 +57,8 @@ class ChatDrawer extends StatefulWidget {
 class _ChatDrawerState extends State<ChatDrawer> {
   late double _temperature;
   late int _maxTokens;
+  late GroupChatActivationMode _groupChatActivationMode;
+  late Set<String> _disabledGroupCharacterIds;
   final _promptController = TextEditingController();
 
   @override
@@ -56,6 +66,10 @@ class _ChatDrawerState extends State<ChatDrawer> {
     super.initState();
     _temperature = widget.initialTemperature;
     _maxTokens = widget.initialMaxTokens;
+    _groupChatActivationMode = widget.initialGroupChatActivationMode;
+    _disabledGroupCharacterIds = Set<String>.from(
+      widget.initialDisabledGroupCharacterIds,
+    );
     _promptController.text = widget.initialSystemPrompt ?? '';
   }
 
@@ -75,10 +89,22 @@ class _ChatDrawerState extends State<ChatDrawer> {
     );
   }
 
+  void _triggerGroupChatControlChanged() {
+    widget.onGroupChatControlChanged(
+      _groupChatActivationMode,
+      Set<String>.from(_disabledGroupCharacterIds),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final loc = AppLocalizations.of(context)!;
+    final selectedCharacters = widget.allAvailableCharacters
+        .where(
+          (character) => widget.selectedCharacterIds.contains(character.id),
+        )
+        .toList();
 
     return Drawer(
       child: SafeArea(
@@ -208,6 +234,15 @@ class _ChatDrawerState extends State<ChatDrawer> {
                 },
               );
             }),
+            if (selectedCharacters.length > 1) ...[
+              const SizedBox(height: 12),
+              _buildGroupChatSchedulingSection(
+                context,
+                theme,
+                loc,
+                selectedCharacters,
+              ),
+            ],
             const SizedBox(height: 24),
             const Divider(),
             const SizedBox(height: 12),
@@ -370,6 +405,109 @@ class _ChatDrawerState extends State<ChatDrawer> {
         ),
       ),
     );
+  }
+
+  Widget _buildGroupChatSchedulingSection(
+    BuildContext context,
+    ThemeData theme,
+    AppLocalizations loc,
+    List<Character> selectedCharacters,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          loc.get('groupChatScheduling'),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<GroupChatActivationMode>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(
+              value: GroupChatActivationMode.natural,
+              icon: const Icon(Icons.auto_awesome_outlined),
+              label: Text(loc.get('groupModeNatural')),
+            ),
+            ButtonSegment(
+              value: GroupChatActivationMode.list,
+              icon: const Icon(Icons.format_list_bulleted_outlined),
+              label: Text(loc.get('groupModeList')),
+            ),
+            ButtonSegment(
+              value: GroupChatActivationMode.order,
+              icon: const Icon(Icons.low_priority_outlined),
+              label: Text(loc.get('groupModeOrder')),
+            ),
+          ],
+          selected: {_groupChatActivationMode},
+          onSelectionChanged: (selection) {
+            setState(() {
+              _groupChatActivationMode = selection.single;
+            });
+            _triggerGroupChatControlChanged();
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _groupModeHelp(loc, _groupChatActivationMode),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          loc.get('groupDisabledSpeakers'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        ...selectedCharacters.map((character) {
+          final isDisabled = _disabledGroupCharacterIds.contains(character.id);
+          return CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(character.name),
+            subtitle: isDisabled ? Text(loc.get('groupSpeakerDisabled')) : null,
+            value: isDisabled,
+            secondary: CircleAvatar(
+              radius: 14,
+              backgroundImage: adaptiveImageProvider(character.avatarPath),
+              child:
+                  character.avatarPath == null || character.avatarPath!.isEmpty
+                  ? Text(
+                      character.name.isNotEmpty
+                          ? character.name[0].toUpperCase()
+                          : '?',
+                      style: theme.textTheme.labelSmall,
+                    )
+                  : null,
+            ),
+            onChanged: (value) {
+              setState(() {
+                if (value == true) {
+                  _disabledGroupCharacterIds.add(character.id);
+                } else {
+                  _disabledGroupCharacterIds.remove(character.id);
+                }
+              });
+              _triggerGroupChatControlChanged();
+            },
+          );
+        }),
+      ],
+    );
+  }
+
+  String _groupModeHelp(AppLocalizations loc, GroupChatActivationMode mode) {
+    return switch (mode) {
+      GroupChatActivationMode.natural => loc.get('groupModeNaturalHelp'),
+      GroupChatActivationMode.list => loc.get('groupModeListHelp'),
+      GroupChatActivationMode.order => loc.get('groupModeOrderHelp'),
+    };
   }
 
   String _categoryLabel(StoryStateCategory cat) {

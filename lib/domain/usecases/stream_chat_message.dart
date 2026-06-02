@@ -4,6 +4,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/utils/llm_parser.dart';
 import '../entities/character.dart';
 import '../entities/chat.dart';
+import '../entities/group_chat_control.dart';
 import '../entities/message.dart';
 import '../entities/prompt_preset.dart';
 import '../entities/persona.dart';
@@ -37,6 +38,7 @@ class StreamChatMessage {
     double? temperature,
     int? maxTokens,
     String? systemPromptOverride,
+    GroupChatControl groupChatControl = const GroupChatControl(),
   }) async* {
     final configResult = await settingsRepository.getDefaultLlmConfig();
     final config = configResult.fold((_) => null, (value) => value);
@@ -133,6 +135,7 @@ class StreamChatMessage {
       allAvailableCharacters: allAvailableCharacters,
       promptPreset: promptPreset,
       personas: personaContext.personas,
+      groupChatControl: groupChatControl,
     );
 
     final promptFailure = promptMessagesResult.fold(
@@ -262,6 +265,7 @@ class StreamChatMessage {
     double? temperature,
     int? maxTokens,
     String? systemPromptOverride,
+    GroupChatControl groupChatControl = const GroupChatControl(),
   }) async* {
     final configResult = await settingsRepository.getDefaultLlmConfig();
     final config = configResult.fold((_) => null, (value) => value);
@@ -298,6 +302,7 @@ class StreamChatMessage {
       allAvailableCharacters: allAvailableCharacters,
       promptPreset: promptPreset,
       personas: personaContext.personas,
+      groupChatControl: groupChatControl,
     );
 
     final promptFailure = promptMessagesResult.fold(

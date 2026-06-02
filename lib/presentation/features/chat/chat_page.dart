@@ -6,6 +6,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/file_saver/file_saver.dart';
 import '../../../data/services/chat_session_export_service.dart';
+import '../../../domain/entities/group_chat_control.dart';
 import '../../../domain/entities/message.dart';
 import '../../../domain/entities/story_state.dart';
 import '../../../domain/repositories/chat_repository.dart';
@@ -47,6 +48,9 @@ class _ChatPageState extends State<ChatPage> {
   int _maxTokens = 1000;
   String? _systemPromptOverride;
   bool _sessionSettingsTouched = false;
+  GroupChatActivationMode _groupChatActivationMode =
+      GroupChatActivationMode.natural;
+  Set<String> _disabledGroupCharacterIds = const {};
   String? _lastObservedChatId;
   String? _lastObservedChatTitle;
   bool _hasObservedLoadedChat = false;
@@ -88,6 +92,13 @@ class _ChatPageState extends State<ChatPage> {
     if (shouldRefresh) {
       context.read<HomeBloc>().add(LoadCharacters());
     }
+  }
+
+  GroupChatControl _currentGroupChatControl() {
+    return GroupChatControl(
+      activationMode: _groupChatActivationMode,
+      disabledCharacterIds: _disabledGroupCharacterIds,
+    );
   }
 
   Future<void> _exportChatSession(
@@ -292,6 +303,14 @@ class _ChatPageState extends State<ChatPage> {
           onCharactersChanged: (newIds) {
             context.read<ChatBloc>().add(UpdateChatCharacters(newIds));
           },
+          initialGroupChatActivationMode: _groupChatActivationMode,
+          initialDisabledGroupCharacterIds: _disabledGroupCharacterIds,
+          onGroupChatControlChanged: (mode, disabledIds) {
+            setState(() {
+              _groupChatActivationMode = mode;
+              _disabledGroupCharacterIds = disabledIds;
+            });
+          },
           selectedWorldBookIds: state.chat.worldBookIds,
           allAvailableWorldBooks: state.allAvailableWorldBooks,
           onWorldBooksChanged: (newIds) {
@@ -350,6 +369,7 @@ class _ChatPageState extends State<ChatPage> {
                     systemPromptOverride: _sessionSettingsTouched
                         ? _systemPromptOverride
                         : null,
+                    groupChatControl: _currentGroupChatControl(),
                   ),
                 );
               },
@@ -451,6 +471,14 @@ class _ChatPageState extends State<ChatPage> {
                 onCharactersChanged: (newIds) {
                   context.read<ChatBloc>().add(UpdateChatCharacters(newIds));
                 },
+                initialGroupChatActivationMode: _groupChatActivationMode,
+                initialDisabledGroupCharacterIds: _disabledGroupCharacterIds,
+                onGroupChatControlChanged: (mode, disabledIds) {
+                  setState(() {
+                    _groupChatActivationMode = mode;
+                    _disabledGroupCharacterIds = disabledIds;
+                  });
+                },
                 selectedWorldBookIds: state.chat.worldBookIds,
                 allAvailableWorldBooks: state.allAvailableWorldBooks,
                 onWorldBooksChanged: (newIds) {
@@ -515,6 +543,7 @@ class _ChatPageState extends State<ChatPage> {
                           systemPromptOverride: _sessionSettingsTouched
                               ? _systemPromptOverride
                               : null,
+                          groupChatControl: _currentGroupChatControl(),
                         ),
                       );
                     },
@@ -698,6 +727,7 @@ class _ChatPageState extends State<ChatPage> {
         systemPromptOverride: _sessionSettingsTouched
             ? _systemPromptOverride
             : null,
+        groupChatControl: _currentGroupChatControl(),
       ),
     );
   }
@@ -768,6 +798,7 @@ class _ChatPageState extends State<ChatPage> {
       systemPromptOverride: _sessionSettingsTouched
           ? _systemPromptOverride
           : null,
+      groupChatControl: _currentGroupChatControl(),
     );
 
     showDialog<void>(
@@ -1153,6 +1184,7 @@ class _ChatPageState extends State<ChatPage> {
             systemPromptOverride: _sessionSettingsTouched
                 ? _systemPromptOverride
                 : null,
+            groupChatControl: _currentGroupChatControl(),
           ),
         );
       },

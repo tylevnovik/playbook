@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:dartz/dartz.dart';
 import 'package:playbook/domain/usecases/build_prompt.dart';
+import 'package:playbook/domain/entities/group_chat_control.dart';
 import 'package:playbook/domain/repositories/world_book_repository.dart';
 import 'package:playbook/domain/repositories/story_state_repository.dart';
 import 'package:playbook/domain/entities/character.dart';
@@ -304,6 +305,69 @@ void main() {
         expect(systemMsg.content, contains('Carter speaks'));
         expect(systemMsg.content, contains('Mira notices'));
         expect(systemMsg.content, isNot(contains('Primary character')));
+      });
+    },
+  );
+
+  test(
+    'buildPrompt includes group scheduling controls in system prompt',
+    () async {
+      final firstCharacter = Character(
+        id: 'char1',
+        name: 'Carter',
+        avatarPath: '',
+        description: 'A suspicious investigator.',
+        greeting: 'Keep your eyes open.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final secondCharacter = Character(
+        id: 'char2',
+        name: 'Mira',
+        avatarPath: '',
+        description: 'An occult chemist.',
+        greeting: 'The reagent is ready.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      final result = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: null,
+        allCharacters: [firstCharacter, secondCharacter],
+        worldBookIds: const [],
+        messages: const [],
+        config: config,
+        groupChatControl: const GroupChatControl(
+          activationMode: GroupChatActivationMode.list,
+          disabledCharacterIds: {'char2'},
+        ),
+      );
+
+      result.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final systemMsg = promptMessages.firstWhere((m) => m.id == 'system');
+        expect(systemMsg.content, contains('## Group Chat Scheduling'));
+        expect(systemMsg.content, contains('Use list activation'));
+        expect(systemMsg.content, contains('Enabled speakers: Carter.'));
+        expect(systemMsg.content, contains('Disabled speakers: Mira.'));
       });
     },
   );

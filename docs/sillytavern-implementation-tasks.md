@@ -79,3 +79,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add UI affordances for JSONL export and JSON/JSONL import detection.
 - [x] Add focused JSONL import/export tests and run verification.
 - [x] Commit this SillyTavern chat compatibility batch before continuing the roadmap.
+
+## Batch 10: Group Chat Scheduling Controls
+
+- [x] Add a lightweight group chat control model for natural/list/order activation and disabled speakers.
+- [x] Thread group chat controls through prompt building, preview, send, regenerate, and director actions.
+- [x] Add session drawer controls for activation mode and disabled group members.
+- [x] Add focused prompt tests and run verification.
+- [ ] Commit this group chat scheduling batch before continuing the roadmap.

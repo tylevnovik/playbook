@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../../../domain/entities/group_chat_control.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/story_state.dart';
 
@@ -21,6 +22,7 @@ class SendChatMessage extends ChatEvent {
   final double? temperature;
   final int? maxTokens;
   final String? systemPromptOverride;
+  final GroupChatControl groupChatControl;
 
   SendChatMessage(
     this.content, {
@@ -29,6 +31,7 @@ class SendChatMessage extends ChatEvent {
     this.temperature,
     this.maxTokens,
     this.systemPromptOverride,
+    this.groupChatControl = const GroupChatControl(),
   });
 
   @override
@@ -39,6 +42,7 @@ class SendChatMessage extends ChatEvent {
     temperature,
     maxTokens,
     systemPromptOverride,
+    groupChatControl,
   ];
 }
 
@@ -136,12 +140,14 @@ class RegenerateAssistantReply extends ChatEvent {
   final double? temperature;
   final int? maxTokens;
   final String? systemPromptOverride;
+  final GroupChatControl groupChatControl;
 
   RegenerateAssistantReply(
     this.messageId, {
     this.temperature,
     this.maxTokens,
     this.systemPromptOverride,
+    this.groupChatControl = const GroupChatControl(),
   });
 
   @override
@@ -150,6 +156,7 @@ class RegenerateAssistantReply extends ChatEvent {
     temperature,
     maxTokens,
     systemPromptOverride,
+    groupChatControl,
   ];
 }
 

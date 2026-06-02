@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import '../../core/error/failures.dart';
 import '../../core/utils/token_estimator.dart';
 import '../entities/character.dart';
+import '../entities/group_chat_control.dart';
 import '../entities/message.dart';
 import '../entities/llm_config.dart';
 import '../entities/persona.dart';
@@ -37,6 +38,7 @@ class BuildPrompt {
     List<Character> allAvailableCharacters = const [],
     PromptPreset? promptPreset,
     List<UserPersona> personas = const [],
+    GroupChatControl groupChatControl = const GroupChatControl(),
   }) async {
     final promptMessages = <Message>[];
     final activePreset = promptPreset ?? PromptPreset.builtInPresets().first;
@@ -50,6 +52,7 @@ class BuildPrompt {
       userDescription,
       systemPromptOverride,
       activePreset,
+      groupChatControl,
     );
     promptMessages.add(
       Message(
@@ -358,13 +361,21 @@ class BuildPrompt {
     String? userDescription,
     String? systemPromptOverride,
     PromptPreset promptPreset,
+    GroupChatControl groupChatControl,
   ) {
     final userName = username ?? 'User';
     final userDesc = userDescription ?? '';
     final selectedCharacters = _orderCharacters(allCharacters, activeCharacter);
+    final groupChatDirective = groupChatControl.buildPromptDirective(
+      selectedCharacters,
+    );
     final customPrompt = systemPromptOverride?.trim().isNotEmpty == true
         ? systemPromptOverride!.trim()
         : _buildCharacterInstructions(selectedCharacters, promptPreset);
+    final customSections = [
+      if (customPrompt.isNotEmpty) customPrompt,
+      if (groupChatDirective.isNotEmpty) groupChatDirective,
+    ].join('\n\n');
 
     if (selectedCharacters.isEmpty) {
       return _renderSystemTemplate(
@@ -375,9 +386,9 @@ class BuildPrompt {
               'No character is required for this conversation. If the user asks for story or roleplay output, you may narrate as [DM].',
           'preset_system_prompt': promptPreset.systemPrompt,
           'character_section': '',
-          'character_instructions_section': customPrompt.isEmpty
+          'character_instructions_section': customSections.isEmpty
               ? ''
-              : '## Session Instructions\n$customPrompt',
+              : '## Session Instructions\n$customSections',
           'user': userName,
           'user_description': userDesc,
         },
@@ -387,8 +398,8 @@ class BuildPrompt {
     final characterRoster = selectedCharacters
         .map((c) => _formatCharacterForPrompt(c, promptPreset))
         .join('\n');
-    final customSection = customPrompt.isNotEmpty
-        ? '\n\n## Character Instructions\n$customPrompt'
+    final customSection = customSections.isNotEmpty
+        ? '\n\n## Character Instructions\n$customSections'
         : '';
 
     return _renderSystemTemplate(

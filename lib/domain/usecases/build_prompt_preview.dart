@@ -4,6 +4,7 @@ import '../../core/error/failures.dart';
 import '../../core/utils/token_estimator.dart';
 import '../entities/character.dart';
 import '../entities/chat.dart';
+import '../entities/group_chat_control.dart';
 import '../entities/llm_config.dart';
 import '../entities/message.dart';
 import '../entities/persona.dart';
@@ -28,6 +29,7 @@ class BuildPromptPreview {
     double? temperature,
     int? maxTokens,
     String? systemPromptOverride,
+    GroupChatControl groupChatControl = const GroupChatControl(),
   }) async {
     final configResult = await settingsRepository.getDefaultLlmConfig();
     return await configResult.fold((failure) async => Left(failure), (
@@ -71,6 +73,7 @@ class BuildPromptPreview {
         allAvailableCharacters: allAvailableCharacters,
         promptPreset: promptPreset,
         personas: personas,
+        groupChatControl: groupChatControl,
       );
 
       return promptResult.map(
