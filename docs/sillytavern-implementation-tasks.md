@@ -86,4 +86,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Thread group chat controls through prompt building, preview, send, regenerate, and director actions.
 - [x] Add session drawer controls for activation mode and disabled group members.
 - [x] Add focused prompt tests and run verification.
-- [ ] Commit this group chat scheduling batch before continuing the roadmap.
+- [x] Commit this group chat scheduling batch before continuing the roadmap.
