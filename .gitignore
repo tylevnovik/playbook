@@ -87,5 +87,8 @@ dist/
 *.app
 *.exe
 
+# External reference source snapshots
+/reference_repos/
+
 # E2E test tools
 /tool/
