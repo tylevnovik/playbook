@@ -1,0 +1,157 @@
+import 'dart:convert';
+
+import 'package:dartz/dartz.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:playbook/data/services/chat_session_export_service.dart';
+import 'package:playbook/domain/entities/chat.dart';
+import 'package:playbook/domain/entities/message.dart';
+import 'package:playbook/domain/repositories/chat_repository.dart';
+
+class MockChatRepository extends Mock implements ChatRepository {}
+
+void main() {
+  late MockChatRepository repository;
+  late ChatSessionExportService service;
+
+  final now = DateTime(2026, 6, 2, 12);
+  final chat = Chat(
+    id: 'chat1',
+    characterIds: const ['char1'],
+    worldBookIds: const ['wb1'],
+    title: 'Harbor Scene',
+    summary: 'The group reached the harbor.',
+    createdAt: now,
+    updatedAt: now,
+  );
+
+  setUpAll(() {
+    registerFallbackValue(chat);
+    registerFallbackValue(
+      Message(
+        id: 'fallback',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: '',
+        createdAt: now,
+      ),
+    );
+  });
+
+  setUp(() {
+    repository = MockChatRepository();
+    service = ChatSessionExportService(repository);
+  });
+
+  test('exports chat metadata and full message tree', () async {
+    final messages = [
+      Message(
+        id: 'm1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'Look at the harbor.',
+        createdAt: now,
+        senderId: 'persona:rogue',
+      ),
+      Message(
+        id: 'm2',
+        chatId: 'chat1',
+        parentId: 'm1',
+        role: MessageRole.assistant,
+        content: 'The fog rolls in.',
+        createdAt: now.add(const Duration(minutes: 1)),
+        senderId: 'dm',
+        isCanon: true,
+      ),
+    ];
+
+    when(
+      () => repository.getChat('chat1'),
+    ).thenAnswer((_) async => Right(chat));
+    when(
+      () => repository.getMessages('chat1'),
+    ).thenAnswer((_) async => Right(messages));
+
+    final exported = jsonDecode(await service.exportChat('chat1')) as Map;
+
+    expect(exported['type'], 'playbook_chat_session');
+    expect(exported['version'], 1);
+    expect(exported['chat']['title'], 'Harbor Scene');
+    expect(exported['chat']['character_ids'], ['char1']);
+    expect(exported['messages'], hasLength(2));
+    expect(exported['messages'][1]['parent_id'], 'm1');
+    expect(exported['messages'][1]['is_canon'], isTrue);
+  });
+
+  test('imports chat sessions with remapped message parent ids', () async {
+    final importedChat = Chat(
+      id: 'new-chat',
+      characterIds: const ['char1'],
+      worldBookIds: const ['wb1'],
+      createdAt: now,
+      updatedAt: now,
+    );
+    final savedMessages = <Message>[];
+
+    when(
+      () => repository.createChat(
+        characterIds: const ['char1'],
+        worldBookIds: const ['wb1'],
+      ),
+    ).thenAnswer((_) async => Right(importedChat));
+    when(
+      () => repository.updateChat(any()),
+    ).thenAnswer((_) async => const Right(null));
+    when(() => repository.saveMessage(any())).thenAnswer((invocation) async {
+      final message = invocation.positionalArguments.single as Message;
+      savedMessages.add(message);
+      return Right(message);
+    });
+
+    final importedId = await service.importChat(
+      jsonEncode({
+        'type': 'playbook_chat_session',
+        'version': 1,
+        'chat': {
+          'title': 'Imported Harbor',
+          'summary': 'Imported summary',
+          'character_ids': ['char1'],
+          'world_book_ids': ['wb1'],
+        },
+        'messages': [
+          {
+            'id': 'old-user',
+            'role': 'user',
+            'content': 'Start.',
+            'created_at': now.toIso8601String(),
+          },
+          {
+            'id': 'old-assistant',
+            'parent_id': 'old-user',
+            'role': 'assistant',
+            'content': 'Reply.',
+            'created_at': now.add(const Duration(minutes: 1)).toIso8601String(),
+            'is_canon': true,
+            'sender_id': 'dm',
+          },
+        ],
+      }),
+    );
+
+    expect(importedId, 'new-chat');
+    expect(savedMessages, hasLength(2));
+    expect(savedMessages[0].chatId, 'new-chat');
+    expect(savedMessages[1].parentId, savedMessages[0].id);
+    expect(savedMessages[1].parentId, isNot('old-user'));
+    expect(savedMessages[1].isCanon, isTrue);
+    verify(
+      () => repository.updateChat(
+        any(
+          that: isA<Chat>()
+              .having((chat) => chat.title, 'title', 'Imported Harbor')
+              .having((chat) => chat.summary, 'summary', 'Imported summary'),
+        ),
+      ),
+    ).called(1);
+  });
+}

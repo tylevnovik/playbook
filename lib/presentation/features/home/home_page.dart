@@ -1,9 +1,14 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/injection.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../data/services/chat_session_export_service.dart';
 import '../../../domain/entities/chat.dart';
 import '../../../domain/repositories/chat_repository.dart';
 import '../../common/widgets/desktop_chat_sidebar.dart';
@@ -24,6 +29,38 @@ class HomePage extends StatelessWidget {
   }
 }
 
+Future<void> _importChatSession(BuildContext context) async {
+  final loc = AppLocalizations.of(context)!;
+  try {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (result == null || result.files.isEmpty) return;
+
+    final file = result.files.first;
+    final content = file.bytes != null
+        ? utf8.decode(file.bytes!)
+        : file.path != null
+        ? await File(file.path!).readAsString()
+        : throw Exception(loc.get('fileReadFailed'));
+
+    final service = ChatSessionExportService(getIt<ChatRepository>());
+    final chatId = await service.importChat(content);
+    if (!context.mounted) return;
+    context.read<HomeBloc>().add(LoadCharacters());
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(loc.get('importChatSessionSuccess'))),
+    );
+    context.go('/chat/$chatId');
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${loc.get('importChatSessionFailed')}: $e')),
+    );
+  }
+}
+
 class _HomeMobileView extends StatefulWidget {
   const _HomeMobileView();
 
@@ -40,7 +77,16 @@ class _HomeMobileViewState extends State<_HomeMobileView> {
     final loc = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: Text(loc.get('chats'))),
+      appBar: AppBar(
+        title: Text(loc.get('chats')),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.upload_file_outlined),
+            tooltip: loc.get('importChatSession'),
+            onPressed: () => _importChatSession(context),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           // 搜索框
@@ -329,6 +375,12 @@ class _HomeDesktopView extends StatelessWidget {
                         vertical: 16,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.upload_file_outlined),
+                    label: Text(loc.get('importChatSession')),
+                    onPressed: () => _importChatSession(context),
                   ),
                 ],
               ),

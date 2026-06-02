@@ -63,3 +63,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Wire slash commands into ChatInput send behavior without changing normal sends.
 - [x] Add parser tests and run UI verification.
 - [x] Commit this Slash Command batch before continuing the roadmap.
+
+## Batch 8: Chat Session Import / Export
+
+- [x] Add a Playbook chat-session JSON export format with chat metadata, linked ids, and full message tree.
+- [x] Add chat-session import that creates a new chat and remaps message parent ids.
+- [x] Add export action on chat pages and import action on the chat home.
+- [x] Add focused import/export tests and run verification.
+- [ ] Commit this chat-session data batch before continuing the roadmap.

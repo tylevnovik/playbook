@@ -4,8 +4,11 @@ import 'package:collection/collection.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/utils/file_saver/file_saver.dart';
+import '../../../data/services/chat_session_export_service.dart';
 import '../../../domain/entities/message.dart';
 import '../../../domain/entities/story_state.dart';
+import '../../../domain/repositories/chat_repository.dart';
 import '../../../domain/usecases/build_prompt_preview.dart';
 import '../../../domain/usecases/load_character.dart';
 import '../../../domain/usecases/manage_chat.dart';
@@ -83,6 +86,39 @@ class _ChatPageState extends State<ChatPage> {
     if (shouldRefresh) {
       context.read<HomeBloc>().add(LoadCharacters());
     }
+  }
+
+  Future<void> _exportChatSession(
+    BuildContext context,
+    ChatLoaded state,
+  ) async {
+    final loc = AppLocalizations.of(context)!;
+    try {
+      final service = ChatSessionExportService(getIt<ChatRepository>());
+      final jsonContent = await service.exportChat(state.chat.id);
+      final safeTitle = _safeFilePart(chatDisplayTitle(state.chat, loc));
+      final fileName =
+          'playbook_chat_${safeTitle}_${DateTime.now().millisecondsSinceEpoch}.json';
+      await saveFileContent(jsonContent, fileName);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(loc.get('exportChatSessionSuccess'))),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${loc.get('exportChatSessionFailed')}: $e')),
+      );
+    }
+  }
+
+  String _safeFilePart(String value) {
+    final cleaned = value
+        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
+        .replaceAll(RegExp(r'\s+'), '_')
+        .trim();
+    if (cleaned.isEmpty) return 'session';
+    return cleaned.length > 48 ? cleaned.substring(0, 48) : cleaned;
   }
 
   @override
@@ -170,6 +206,11 @@ class _ChatPageState extends State<ChatPage> {
               icon: const Icon(Icons.manage_search_outlined),
               tooltip: loc.get('promptPreview'),
               onPressed: () => _showPromptPreviewDialog(context, state),
+            ),
+            IconButton(
+              icon: const Icon(Icons.download_outlined),
+              tooltip: loc.get('exportChatSession'),
+              onPressed: () => _exportChatSession(context, state),
             ),
             IconButton(
               icon: const Icon(Icons.psychology),
@@ -327,6 +368,11 @@ class _ChatPageState extends State<ChatPage> {
                     icon: const Icon(Icons.manage_search_outlined),
                     tooltip: loc.get('promptPreview'),
                     onPressed: () => _showPromptPreviewDialog(context, state),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.download_outlined),
+                    tooltip: loc.get('exportChatSession'),
+                    onPressed: () => _exportChatSession(context, state),
                   ),
                   IconButton(
                     icon: const Icon(Icons.psychology),
