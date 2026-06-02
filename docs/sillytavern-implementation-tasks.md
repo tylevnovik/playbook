@@ -201,3 +201,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add focused prompt tests for delay and cooldown behavior.
 - [x] Run focused tests, analyze, full tests, and debug builds for this batch.
 - [x] Commit this world-book delay/cooldown batch before continuing the roadmap.
+
+## Batch 25: Persona Avatar Management
+
+- [x] Add persona avatar selection and removal in the settings persona editor.
+- [x] Store persona avatars as portable data URI payloads.
+- [x] Show persona avatars in the persona list and existing chat identity picker.
+- [x] Add focused persona entity tests for clearing avatar paths.
+- [x] Run focused tests, analyze, full tests, and debug builds for this batch.
+- [x] Commit this persona avatar batch before continuing the roadmap.
