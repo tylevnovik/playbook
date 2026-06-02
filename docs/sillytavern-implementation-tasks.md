@@ -62,4 +62,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Resolve `/as` targets against character names and user personas.
 - [x] Wire slash commands into ChatInput send behavior without changing normal sends.
 - [x] Add parser tests and run UI verification.
-- [ ] Commit this Slash Command batch before continuing the roadmap.
+- [x] Commit this Slash Command batch before continuing the roadmap.
