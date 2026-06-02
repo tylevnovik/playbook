@@ -352,10 +352,13 @@ class BuildPrompt {
 
     for (final entry in sortedNewMatches) {
       final existing = locks[entry.id];
+      final stickyTurns = _readWorldBookIntMetadata(entry.metadata, const [
+        'sticky',
+      ], fallback: 4).clamp(0, 200);
       locks[entry.id] = _LockedWorldBookEntry(
         entry: entry,
         order: existing?.order ?? _nextWorldBookLockOrder++,
-        expiresAtMessageCount: messageCount + 4,
+        expiresAtMessageCount: messageCount + stickyTurns,
       );
     }
 
@@ -415,6 +418,32 @@ class BuildPrompt {
         return 0;
       }
     }
+    return null;
+  }
+
+  int _readWorldBookIntMetadata(
+    Map<String, dynamic> metadata,
+    List<String> keys, {
+    required int fallback,
+  }) {
+    final raw = metadata['raw'];
+    for (final key in keys) {
+      final value = _coerceWorldBookInt(metadata[key]);
+      if (value != null) return value;
+    }
+    if (raw is Map) {
+      for (final key in keys) {
+        final value = _coerceWorldBookInt(raw[key]);
+        if (value != null) return value;
+      }
+    }
+    return fallback;
+  }
+
+  int? _coerceWorldBookInt(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim());
     return null;
   }
 
