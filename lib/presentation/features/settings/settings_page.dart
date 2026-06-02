@@ -7,12 +7,14 @@ import '../../../core/di/injection.dart';
 import '../../../core/utils/file_saver/file_saver.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../data/datasources/local/export_service.dart';
+import '../../../domain/entities/prompt_preset.dart';
 import '../../common/widgets/responsive_layout.dart';
 import '../home/bloc/home_bloc.dart';
 import 'bloc/settings_bloc.dart';
 import 'widgets/api_config_section.dart';
 import 'widgets/theme_section.dart';
 import 'widgets/data_section.dart';
+import 'widgets/prompt_preset_section.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -148,6 +150,67 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  void _exportPromptPreset(BuildContext context, PromptPreset preset) async {
+    final loc = AppLocalizations.of(context)!;
+    try {
+      final fileName =
+          'playbook_prompt_preset_${DateTime.now().millisecondsSinceEpoch}.json';
+      await saveFileContent(preset.toPrettyJson(), fileName);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.get('exportPromptPresetSuccess'))),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${loc.get('exportPromptPresetFailed')}: $e')),
+        );
+      }
+    }
+  }
+
+  void _importPromptPreset(BuildContext context) async {
+    final loc = AppLocalizations.of(context)!;
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.first;
+      final content = file.bytes != null
+          ? utf8.decode(file.bytes!)
+          : file.path != null
+          ? await File(file.path!).readAsString()
+          : throw Exception(loc.get('fileReadFailed'));
+
+      var preset = PromptPreset.fromJsonString(
+        content,
+      ).copyWith(isBuiltIn: false);
+      if (!context.mounted) return;
+      final state = context.read<SettingsBloc>().state;
+      if (state is SettingsLoaded &&
+          state.promptPresets.any((item) => item.id == preset.id)) {
+        preset = preset.copyWith(
+          id: 'prompt_${DateTime.now().millisecondsSinceEpoch}',
+        );
+      }
+
+      context.read<SettingsBloc>().add(AddPromptPreset(preset));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(loc.get('importPromptPresetSuccess'))),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${loc.get('importPromptPresetFailed')}: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SettingsBloc, SettingsState>(
@@ -247,6 +310,25 @@ class SettingsPage extends StatelessWidget {
           onDiscoverModels: (profile) {
             bloc.add(DiscoverProviderModels(profile));
           },
+        ),
+        const SizedBox(height: 16),
+        PromptPresetSection(
+          promptPresets: state.promptPresets,
+          defaultPromptPresetId: state.defaultPromptPresetId,
+          onSavePreset: (preset) {
+            bloc.add(SavePromptPreset(preset));
+          },
+          onAddPreset: (preset) {
+            bloc.add(AddPromptPreset(preset));
+          },
+          onDeletePreset: (id) {
+            bloc.add(DeletePromptPreset(id));
+          },
+          onSetDefaultPreset: (id) {
+            bloc.add(SetDefaultPromptPreset(id));
+          },
+          onExportPreset: (preset) => _exportPromptPreset(context, preset),
+          onImportPreset: () => _importPromptPreset(context),
         ),
         const SizedBox(height: 16),
         ThemeSection(

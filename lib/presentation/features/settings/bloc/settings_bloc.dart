@@ -5,6 +5,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../data/services/api_diagnostics_service.dart';
 import '../../../../domain/entities/llm_config.dart';
+import '../../../../domain/entities/prompt_preset.dart';
 import '../../../../domain/repositories/settings_repository.dart';
 
 abstract class SettingsEvent extends Equatable {
@@ -78,6 +79,42 @@ class DiscoverProviderModels extends SettingsEvent {
   List<Object?> get props => [profile];
 }
 
+class SavePromptPreset extends SettingsEvent {
+  final PromptPreset preset;
+
+  SavePromptPreset(this.preset);
+
+  @override
+  List<Object?> get props => [preset];
+}
+
+class AddPromptPreset extends SettingsEvent {
+  final PromptPreset preset;
+
+  AddPromptPreset(this.preset);
+
+  @override
+  List<Object?> get props => [preset];
+}
+
+class DeletePromptPreset extends SettingsEvent {
+  final String id;
+
+  DeletePromptPreset(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class SetDefaultPromptPreset extends SettingsEvent {
+  final String id;
+
+  SetDefaultPromptPreset(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}
+
 abstract class SettingsState extends Equatable {
   @override
   List<Object?> get props => [];
@@ -142,12 +179,16 @@ class SettingsLoaded extends SettingsState {
   final Map<String, String> values;
   final List<LlmProviderProfile> providerProfiles;
   final String defaultProviderProfileId;
+  final List<PromptPreset> promptPresets;
+  final String defaultPromptPresetId;
   final Map<String, ProviderDiagnostics> diagnostics;
 
   SettingsLoaded({
     required this.values,
     required this.providerProfiles,
     required this.defaultProviderProfileId,
+    required this.promptPresets,
+    required this.defaultPromptPresetId,
     this.diagnostics = const {},
   });
 
@@ -162,6 +203,8 @@ class SettingsLoaded extends SettingsState {
     Map<String, String>? values,
     List<LlmProviderProfile>? providerProfiles,
     String? defaultProviderProfileId,
+    List<PromptPreset>? promptPresets,
+    String? defaultPromptPresetId,
     Map<String, ProviderDiagnostics>? diagnostics,
   }) {
     return SettingsLoaded(
@@ -169,6 +212,9 @@ class SettingsLoaded extends SettingsState {
       providerProfiles: providerProfiles ?? this.providerProfiles,
       defaultProviderProfileId:
           defaultProviderProfileId ?? this.defaultProviderProfileId,
+      promptPresets: promptPresets ?? this.promptPresets,
+      defaultPromptPresetId:
+          defaultPromptPresetId ?? this.defaultPromptPresetId,
       diagnostics: diagnostics ?? this.diagnostics,
     );
   }
@@ -178,6 +224,8 @@ class SettingsLoaded extends SettingsState {
     values,
     providerProfiles,
     defaultProviderProfileId,
+    promptPresets,
+    defaultPromptPresetId,
     diagnostics,
   ];
 }
@@ -206,6 +254,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<SetDefaultProviderProfile>(_onSetDefaultProviderProfile);
     on<TestProviderConnection>(_onTestConnection);
     on<DiscoverProviderModels>(_onDiscoverModels);
+    on<SavePromptPreset>(_onSavePromptPreset);
+    on<AddPromptPreset>(_onAddPromptPreset);
+    on<DeletePromptPreset>(_onDeletePromptPreset);
+    on<SetDefaultPromptPreset>(_onSetDefaultPromptPreset);
   }
 
   Future<void> _onLoadSettings(
@@ -220,11 +272,16 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final valuesResult = await _loadValues();
     final profilesResult = await _repository.getProviderProfiles();
     final defaultIdResult = await _repository.getDefaultProviderProfileId();
+    final promptPresetsResult = await _repository.getPromptPresets();
+    final defaultPromptPresetIdResult = await _repository
+        .getDefaultPromptPresetId();
 
     final failure =
         valuesResult.$1 ??
         profilesResult.fold((f) => f, (_) => null) ??
-        defaultIdResult.fold((f) => f, (_) => null);
+        defaultIdResult.fold((f) => f, (_) => null) ??
+        promptPresetsResult.fold((f) => f, (_) => null) ??
+        defaultPromptPresetIdResult.fold((f) => f, (_) => null);
     if (failure != null) {
       emit(SettingsError(failure.message));
       return;
@@ -237,12 +294,20 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           ? profiles.first.id
           : AppConstants.profileOpenaiOfficial,
     );
+    final promptPresets = promptPresetsResult.getOrElse(
+      PromptPreset.builtInPresets,
+    );
+    final defaultPromptPresetId = defaultPromptPresetIdResult.getOrElse(
+      () => PromptPreset.defaultPresetId,
+    );
 
     emit(
       SettingsLoaded(
         values: values,
         providerProfiles: profiles,
         defaultProviderProfileId: defaultId,
+        promptPresets: promptPresets,
+        defaultPromptPresetId: defaultPromptPresetId,
         diagnostics: previousDiagnostics,
       ),
     );
@@ -430,6 +495,89 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         ),
       ),
     );
+  }
+
+  Future<void> _onSavePromptPreset(
+    SavePromptPreset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final presets = current.promptPresets.map((preset) {
+      return preset.id == event.preset.id ? event.preset : preset;
+    }).toList();
+
+    final result = await _repository.savePromptPresets(presets);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(promptPresets: presets));
+    });
+  }
+
+  Future<void> _onAddPromptPreset(
+    AddPromptPreset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final presets = [...current.promptPresets, event.preset];
+    final result = await _repository.savePromptPresets(presets);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(promptPresets: presets));
+    });
+  }
+
+  Future<void> _onDeletePromptPreset(
+    DeletePromptPreset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    final target = current.promptPresets
+        .where((preset) => preset.id == event.id)
+        .firstOrNull;
+    if (target == null || target.isBuiltIn) return;
+
+    final presets = current.promptPresets
+        .where((preset) => preset.id != event.id)
+        .toList();
+    final nextDefaultId = current.defaultPromptPresetId == event.id
+        ? presets.first.id
+        : current.defaultPromptPresetId;
+
+    final saveResult = await _repository.savePromptPresets(presets);
+    final defaultResult = await _repository.setDefaultPromptPresetId(
+      nextDefaultId,
+    );
+    final failure =
+        saveResult.fold((f) => f, (_) => null) ??
+        defaultResult.fold((f) => f, (_) => null);
+    if (failure != null) {
+      emit(SettingsError(failure.message));
+      return;
+    }
+
+    emit(
+      current.copyWith(
+        promptPresets: presets,
+        defaultPromptPresetId: nextDefaultId,
+      ),
+    );
+  }
+
+  Future<void> _onSetDefaultPromptPreset(
+    SetDefaultPromptPreset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    if (!current.promptPresets.any((preset) => preset.id == event.id)) return;
+
+    final result = await _repository.setDefaultPromptPresetId(event.id);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(defaultPromptPresetId: event.id));
+    });
   }
 
   Future<(Failure?, Map<String, String>)> _loadValues() async {

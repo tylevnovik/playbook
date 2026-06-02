@@ -24,62 +24,88 @@ import '../../domain/usecases/send_message.dart';
 import '../../domain/usecases/load_character.dart';
 import '../../domain/usecases/manage_chat.dart';
 import '../../domain/usecases/build_prompt.dart';
+import '../../domain/usecases/build_prompt_preview.dart';
+import '../../domain/usecases/rewrite_chat_message.dart';
+import '../../domain/usecases/stream_chat_message.dart';
 
 @module
 abstract class AppModule {
   @singleton
   CharacterDao get characterDao => CharacterDao();
-  
+
   @singleton
   ChatDao get chatDao => ChatDao();
-  
+
   @singleton
   MessageDao get messageDao => MessageDao();
-  
+
   @singleton
   WorldBookDao get worldBookDao => WorldBookDao();
-  
+
   @singleton
   StoryStateDao get storyStateDao => StoryStateDao();
-  
+
   @singleton
   OpenAiProvider get openaiProvider => OpenAiProvider();
-  
+
   @singleton
   AnthropicProvider get anthropicProvider => AnthropicProvider();
-  
+
   @singleton
   GeminiProvider get geminiProvider => GeminiProvider();
 
   @preResolve
   @singleton
-  Future<SharedPreferences> get sharedPreferences => SharedPreferences.getInstance();
+  Future<SharedPreferences> get sharedPreferences =>
+      SharedPreferences.getInstance();
 
   // Repositories
   @singleton
-  CharacterRepository characterRepository(CharacterDao dao) => CharacterRepositoryImpl(dao);
+  CharacterRepository characterRepository(CharacterDao dao) =>
+      CharacterRepositoryImpl(dao);
 
   @singleton
-  ChatRepository chatRepository(ChatDao chatDao, MessageDao messageDao) => ChatRepositoryImpl(chatDao, messageDao);
+  ChatRepository chatRepository(ChatDao chatDao, MessageDao messageDao) =>
+      ChatRepositoryImpl(chatDao, messageDao);
 
   @singleton
-  WorldBookRepository worldBookRepository(WorldBookDao dao) => WorldBookRepositoryImpl(dao);
+  WorldBookRepository worldBookRepository(WorldBookDao dao) =>
+      WorldBookRepositoryImpl(dao);
 
   @singleton
-  StoryStateRepository storyStateRepository(StoryStateDao dao) => StoryStateRepositoryImpl(dao);
+  StoryStateRepository storyStateRepository(StoryStateDao dao) =>
+      StoryStateRepositoryImpl(dao);
 
   @singleton
-  SettingsRepository settingsRepository(SharedPreferences prefs) => SettingsRepositoryImpl(prefs);
+  SettingsRepository settingsRepository(SharedPreferences prefs) =>
+      SettingsRepositoryImpl(prefs);
 
   @singleton
-  LlmRepository llmRepository(OpenAiProvider op, AnthropicProvider ap, GeminiProvider gp) => LlmRepositoryImpl(op, ap, gp);
+  LlmRepository llmRepository(
+    OpenAiProvider op,
+    AnthropicProvider ap,
+    GeminiProvider gp,
+  ) => LlmRepositoryImpl(op, ap, gp);
 
   // Use cases
   @injectable
-  SendMessage sendMessage(LlmRepository lr, ChatRepository cr, SettingsRepository sr, CharacterRepository chr, BuildPrompt bp) => SendMessage(llmRepository: lr, chatRepository: cr, settingsRepository: sr, characterRepository: chr, buildPrompt: bp);
+  SendMessage sendMessage(
+    LlmRepository lr,
+    ChatRepository cr,
+    SettingsRepository sr,
+    CharacterRepository chr,
+    BuildPrompt bp,
+  ) => SendMessage(
+    llmRepository: lr,
+    chatRepository: cr,
+    settingsRepository: sr,
+    characterRepository: chr,
+    buildPrompt: bp,
+  );
 
   @injectable
-  LoadCharacter loadCharacter(CharacterRepository cr, ChatRepository chr) => LoadCharacter(characterRepository: cr, chatRepository: chr);
+  LoadCharacter loadCharacter(CharacterRepository cr, ChatRepository chr) =>
+      LoadCharacter(characterRepository: cr, chatRepository: chr);
 
   @injectable
   ManageChat manageChat(ChatRepository cr) => ManageChat(repository: cr);
@@ -87,4 +113,34 @@ abstract class AppModule {
   @injectable
   BuildPrompt buildPrompt(WorldBookRepository wbr, StoryStateRepository ssr) =>
       BuildPrompt(worldBookRepository: wbr, storyStateRepository: ssr);
+
+  @injectable
+  BuildPromptPreview buildPromptPreview(
+    SettingsRepository sr,
+    BuildPrompt bp,
+  ) => BuildPromptPreview(settingsRepository: sr, buildPrompt: bp);
+
+  @injectable
+  StreamChatMessage streamChatMessage(
+    ChatRepository cr,
+    SettingsRepository sr,
+    LlmRepository lr,
+    BuildPrompt bp,
+  ) => StreamChatMessage(
+    chatRepository: cr,
+    settingsRepository: sr,
+    llmRepository: lr,
+    buildPrompt: bp,
+  );
+
+  @injectable
+  RewriteChatMessage rewriteChatMessage(
+    ChatRepository cr,
+    SettingsRepository sr,
+    LlmRepository lr,
+  ) => RewriteChatMessage(
+    chatRepository: cr,
+    settingsRepository: sr,
+    llmRepository: lr,
+  );
 }

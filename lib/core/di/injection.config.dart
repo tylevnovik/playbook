@@ -32,9 +32,12 @@ import 'package:playbook/domain/repositories/story_state_repository.dart'
 import 'package:playbook/domain/repositories/world_book_repository.dart'
     as _i376;
 import 'package:playbook/domain/usecases/build_prompt.dart' as _i443;
+import 'package:playbook/domain/usecases/build_prompt_preview.dart' as _i162;
 import 'package:playbook/domain/usecases/load_character.dart' as _i255;
 import 'package:playbook/domain/usecases/manage_chat.dart' as _i584;
+import 'package:playbook/domain/usecases/rewrite_chat_message.dart' as _i886;
 import 'package:playbook/domain/usecases/send_message.dart' as _i759;
+import 'package:playbook/domain/usecases/stream_chat_message.dart' as _i269;
 import 'package:shared_preferences/shared_preferences.dart' as _i460;
 
 extension GetItInjectableX on _i174.GetIt {
@@ -90,10 +93,31 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i972.ChatRepository>(),
       ),
     );
+    gh.factory<_i886.RewriteChatMessage>(
+      () => appModule.rewriteChatMessage(
+        gh<_i972.ChatRepository>(),
+        gh<_i706.SettingsRepository>(),
+        gh<_i952.LlmRepository>(),
+      ),
+    );
     gh.factory<_i443.BuildPrompt>(
       () => appModule.buildPrompt(
         gh<_i376.WorldBookRepository>(),
         gh<_i75.StoryStateRepository>(),
+      ),
+    );
+    gh.factory<_i162.BuildPromptPreview>(
+      () => appModule.buildPromptPreview(
+        gh<_i706.SettingsRepository>(),
+        gh<_i443.BuildPrompt>(),
+      ),
+    );
+    gh.factory<_i269.StreamChatMessage>(
+      () => appModule.streamChatMessage(
+        gh<_i972.ChatRepository>(),
+        gh<_i706.SettingsRepository>(),
+        gh<_i952.LlmRepository>(),
+        gh<_i443.BuildPrompt>(),
       ),
     );
     gh.factory<_i759.SendMessage>(
