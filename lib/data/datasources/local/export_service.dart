@@ -55,6 +55,8 @@ class ExportService {
     AppConstants.keyDefaultProvider,
     AppConstants.keyProviderProfiles,
     AppConstants.keyDefaultProviderProfileId,
+    AppConstants.keyPromptPresets,
+    AppConstants.keyDefaultPromptPresetId,
     AppConstants.keyOpenaiApiKey,
     AppConstants.keyOpenaiBaseUrl,
     AppConstants.keyOpenaiModel,

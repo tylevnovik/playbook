@@ -12,6 +12,7 @@ class LlmConfig extends Equatable {
   final double temperature;
   final int maxTokens;
   final int contextWindow;
+  final List<String> stopStrings;
 
   const LlmConfig({
     this.providerId,
@@ -23,6 +24,7 @@ class LlmConfig extends Equatable {
     this.temperature = 0.7,
     this.maxTokens = 1000,
     this.contextWindow = 8000,
+    this.stopStrings = const [],
   });
 
   LlmConfig copyWith({
@@ -35,6 +37,7 @@ class LlmConfig extends Equatable {
     double? temperature,
     int? maxTokens,
     int? contextWindow,
+    List<String>? stopStrings,
   }) {
     return LlmConfig(
       providerId: providerId ?? this.providerId,
@@ -46,6 +49,7 @@ class LlmConfig extends Equatable {
       temperature: temperature ?? this.temperature,
       maxTokens: maxTokens ?? this.maxTokens,
       contextWindow: contextWindow ?? this.contextWindow,
+      stopStrings: stopStrings ?? this.stopStrings,
     );
   }
 
@@ -60,6 +64,7 @@ class LlmConfig extends Equatable {
     temperature,
     maxTokens,
     contextWindow,
+    stopStrings,
   ];
 }
 

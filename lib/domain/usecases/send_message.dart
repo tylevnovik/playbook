@@ -3,6 +3,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/error/failures.dart';
 import '../entities/message.dart';
 import '../entities/character.dart';
+import '../entities/prompt_preset.dart';
 import '../repositories/llm_repository.dart';
 import '../repositories/chat_repository.dart';
 import '../repositories/settings_repository.dart';
@@ -35,29 +36,6 @@ class SendMessage {
     return await chatResult.fold((failure) async => Left(failure), (
       chat,
     ) async {
-      final String? activeId = chat.characterIds.isEmpty
-          ? null
-          : ((senderId != null && chat.characterIds.contains(senderId))
-                ? senderId
-                : chat.characterIds.first);
-
-      Character? activeCharacter;
-      if (activeId != null) {
-        final activeCharResult = await characterRepository.getCharacter(
-          activeId,
-        );
-        final activeFailure = activeCharResult.fold<Failure?>(
-          (failure) => failure,
-          (character) {
-            activeCharacter = character;
-            return null;
-          },
-        );
-        if (activeFailure != null) {
-          return Left(activeFailure);
-        }
-      }
-
       final List<Character> allCharacters = [];
       for (final charId in chat.characterIds) {
         final charResult = await characterRepository.getCharacter(charId);
@@ -68,6 +46,15 @@ class SendMessage {
       return await configResult.fold((failure) async => Left(failure), (
         config,
       ) async {
+        final promptPresetResult = await settingsRepository
+            .getDefaultPromptPreset();
+        final promptPreset = promptPresetResult.fold(
+          (_) => PromptPreset.builtInPresets().first,
+          (preset) => preset,
+        );
+        final effectiveConfig = config.copyWith(
+          stopStrings: promptPreset.stopStrings,
+        );
         final usernameResult = await settingsRepository.getString(
           AppConstants.keyUsername,
         );
@@ -139,14 +126,15 @@ class SendMessage {
 
             final promptMessagesResult = await buildPrompt(
               chatId: chatId,
-              activeCharacter: activeCharacter,
+              activeCharacter: null,
               allCharacters: allCharacters,
               worldBookIds: activeChat.worldBookIds,
               messages: [...messages, userMessage],
-              config: config,
+              config: effectiveConfig,
               username: username,
               userDescription: userDescription,
               summary: currentSummary,
+              promptPreset: promptPreset,
             );
 
             return await promptMessagesResult.fold(
@@ -154,7 +142,7 @@ class SendMessage {
               (promptMessages) async {
                 final responseResult = await llmRepository.sendMessage(
                   messages: promptMessages,
-                  config: config,
+                  config: effectiveConfig,
                   attachments: attachments,
                 );
 
@@ -168,7 +156,9 @@ class SendMessage {
                       role: MessageRole.assistant,
                       content: responseContent,
                       createdAt: DateTime.now(),
-                      senderId: activeCharacter?.id ?? 'dm',
+                      senderId: allCharacters.length == 1
+                          ? allCharacters.first.id
+                          : 'dm',
                     );
                     return await chatRepository.saveMessage(assistantMessage);
                   },

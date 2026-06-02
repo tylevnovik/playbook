@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/error/failures.dart';
 import '../../../domain/entities/llm_config.dart';
+import '../../../domain/entities/prompt_preset.dart';
 import '../../../domain/repositories/settings_repository.dart';
 
 class SettingsRepositoryImpl implements SettingsRepository {
@@ -195,6 +196,76 @@ class SettingsRepositoryImpl implements SettingsRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, List<PromptPreset>>> getPromptPresets() async {
+    try {
+      return Right(_loadPromptPresets());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> savePromptPresets(
+    List<PromptPreset> presets,
+  ) async {
+    try {
+      final normalized = presets.isEmpty
+          ? PromptPreset.builtInPresets()
+          : presets;
+      await _prefs.setString(
+        AppConstants.keyPromptPresets,
+        jsonEncode(normalized.map((preset) => preset.toJson()).toList()),
+      );
+
+      final defaultId = _defaultPromptPresetId(normalized);
+      if (!normalized.any((preset) => preset.id == defaultId)) {
+        await _prefs.setString(
+          AppConstants.keyDefaultPromptPresetId,
+          normalized.first.id,
+        );
+      }
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> getDefaultPromptPresetId() async {
+    try {
+      return Right(_defaultPromptPresetId(_loadPromptPresets()));
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> setDefaultPromptPresetId(String id) async {
+    try {
+      await _prefs.setString(AppConstants.keyDefaultPromptPresetId, id);
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, PromptPreset>> getDefaultPromptPreset() async {
+    try {
+      final presets = _loadPromptPresets();
+      final defaultId = _defaultPromptPresetId(presets);
+      return Right(
+        presets.firstWhere(
+          (preset) => preset.id == defaultId,
+          orElse: () => presets.first,
+        ),
+      );
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
   String _stringOrDefault(String key, String fallback) {
     final value = _prefs.getString(key);
     if (value == null || value.trim().isEmpty) return fallback;
@@ -252,6 +323,28 @@ class SettingsRepositoryImpl implements SettingsRepository {
         isBuiltIn: true,
       );
     }).toList();
+  }
+
+  List<PromptPreset> _loadPromptPresets() {
+    final encoded = _prefs.getString(AppConstants.keyPromptPresets);
+    final builtIns = PromptPreset.builtInPresets();
+    if (encoded == null || encoded.trim().isEmpty) {
+      return builtIns;
+    }
+
+    final decoded = jsonDecode(encoded);
+    if (decoded is! List) return builtIns;
+    final presets = decoded
+        .whereType<Map>()
+        .map((item) => PromptPreset.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    if (presets.isEmpty) return builtIns;
+
+    final byId = {for (final preset in presets) preset.id: preset};
+    for (final builtIn in builtIns) {
+      byId[builtIn.id] = builtIn;
+    }
+    return byId.values.toList();
   }
 
   bool _isKnownBadBuiltInModel(String model) {
@@ -394,5 +487,17 @@ class SettingsRepositoryImpl implements SettingsRepository {
           orElse: () => profiles.first,
         )
         .id;
+  }
+
+  String _defaultPromptPresetId(List<PromptPreset> presets) {
+    final stored = _prefs.getString(AppConstants.keyDefaultPromptPresetId);
+    if (stored != null && presets.any((preset) => preset.id == stored)) {
+      return stored;
+    }
+    final builtInDefault = presets.firstWhere(
+      (preset) => preset.id == PromptPreset.defaultPresetId,
+      orElse: () => presets.first,
+    );
+    return builtInDefault.id;
   }
 }

@@ -7,6 +7,7 @@ import 'package:playbook/domain/repositories/story_state_repository.dart';
 import 'package:playbook/domain/entities/character.dart';
 import 'package:playbook/domain/entities/message.dart';
 import 'package:playbook/domain/entities/llm_config.dart';
+import 'package:playbook/domain/entities/prompt_preset.dart';
 import 'package:playbook/domain/entities/story_state.dart';
 import 'package:playbook/domain/entities/world_book.dart';
 
@@ -243,6 +244,69 @@ void main() {
     },
   );
 
+  test(
+    'buildPrompt treats bound characters as equal speaker candidates',
+    () async {
+      final firstCharacter = Character(
+        id: 'char1',
+        name: 'Carter',
+        avatarPath: '',
+        description: 'A suspicious investigator.',
+        greeting: 'Keep your eyes open.',
+        systemPrompt: 'Carter speaks in short skeptical lines.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final secondCharacter = Character(
+        id: 'char2',
+        name: 'Mira',
+        avatarPath: '',
+        description: 'An occult chemist.',
+        greeting: 'The reagent is ready.',
+        systemPrompt: 'Mira notices strange liquids first.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      final result = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: firstCharacter,
+        allCharacters: [firstCharacter, secondCharacter],
+        worldBookIds: const [],
+        messages: const [],
+        config: config,
+      );
+
+      result.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final systemMsg = promptMessages.firstWhere((m) => m.id == 'system');
+        expect(systemMsg.content, contains('## Characters in this Chat'));
+        expect(systemMsg.content, contains('Carter'));
+        expect(systemMsg.content, contains('Mira'));
+        expect(systemMsg.content, contains('Carter speaks'));
+        expect(systemMsg.content, contains('Mira notices'));
+        expect(systemMsg.content, isNot(contains('Primary character')));
+      });
+    },
+  );
+
   test('buildPrompt supports a chat with no bound characters', () async {
     const config = LlmConfig(
       providerType: LlmProviderType.openai,
@@ -394,4 +458,149 @@ void main() {
       });
     },
   );
+
+  test(
+    'buildPrompt recursively recalls world book entries from matched content',
+    () async {
+      final activeCharacter = Character(
+        id: 'char1',
+        name: 'Archivist',
+        avatarPath: '',
+        description: 'Knows the city records.',
+        greeting: 'The records are open.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+
+      final harborEntry = WorldBookEntry(
+        id: 'entry-harbor',
+        worldBookId: 'wb1',
+        name: 'Harbor',
+        keywords: const ['harbor'],
+        content: 'The harbor smugglers communicate with a moon cipher.',
+        priority: 5,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final cipherEntry = WorldBookEntry(
+        id: 'entry-cipher',
+        worldBookId: 'wb1',
+        name: 'Moon Cipher',
+        keywords: const ['moon cipher'],
+        content: 'The moon cipher shifts letters by the current tide hour.',
+        priority: 20,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      when(() => mockWorldBookRepository.matchEntries('wb1', any())).thenAnswer(
+        (invocation) async {
+          final text = invocation.positionalArguments[1] as String;
+          final entries = <WorldBookEntry>[
+            if (text.contains('harbor')) harborEntry,
+            if (text.contains('moon cipher')) cipherEntry,
+          ];
+          return Right(entries);
+        },
+      );
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      final result = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: activeCharacter,
+        allCharacters: [activeCharacter],
+        worldBookIds: const ['wb1'],
+        messages: [
+          Message(
+            id: 'msg1',
+            chatId: 'chat1',
+            role: MessageRole.user,
+            content: 'I inspect the harbor.',
+            createdAt: DateTime.now(),
+          ),
+        ],
+        config: config,
+      );
+
+      result.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final worldContext = promptMessages.firstWhere(
+          (message) => message.id == 'world_context',
+        );
+        expect(worldContext.content, contains('The harbor smugglers'));
+        expect(worldContext.content, contains('shifts letters'));
+        expect(
+          worldContext.content.indexOf('Moon Cipher'),
+          lessThan(worldContext.content.indexOf('Harbor')),
+        );
+      });
+    },
+  );
+
+  test('buildPrompt applies prompt preset templates and macros', () async {
+    const config = LlmConfig(
+      providerType: LlmProviderType.openai,
+      apiKey: 'api-key',
+      baseUrl: 'base-url',
+      model: 'model',
+      contextWindow: 4000,
+      maxTokens: 1000,
+      temperature: 0.7,
+    );
+
+    const preset = PromptPreset(
+      id: 'custom',
+      name: 'Custom',
+      contextTemplate:
+          'Base={base_system_prompt}\nTone={{tone}}\nUser={user}\nCharacters={character_section}',
+      instructTemplate: '<turn speaker="{speaker}">{message}</turn>',
+      macros: {'tone': 'restrained'},
+    );
+
+    when(
+      () => mockStoryStateRepository.getActiveStoryStates(any()),
+    ).thenAnswer((_) async => const Right([]));
+
+    final result = await buildPrompt(
+      chatId: 'chat1',
+      activeCharacter: null,
+      allCharacters: const [],
+      worldBookIds: const [],
+      messages: [
+        Message(
+          id: 'msg1',
+          chatId: 'chat1',
+          role: MessageRole.user,
+          content: 'Begin.',
+          createdAt: DateTime.now(),
+        ),
+      ],
+      config: config,
+      username: 'Alice',
+      promptPreset: preset,
+    );
+
+    result.fold((failure) => fail('Should not return failure'), (
+      promptMessages,
+    ) {
+      expect(promptMessages.first.content, contains('Tone=restrained'));
+      expect(promptMessages.first.content, contains('User=Alice'));
+      final userMsg = promptMessages.firstWhere((m) => m.id == 'msg1');
+      expect(userMsg.content, '<turn speaker="Alice">Begin.</turn>');
+    });
+  });
 }

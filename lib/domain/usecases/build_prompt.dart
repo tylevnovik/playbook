@@ -7,6 +7,7 @@ import '../entities/message.dart';
 import '../entities/llm_config.dart';
 import '../entities/story_state.dart';
 import '../entities/world_book.dart';
+import '../entities/prompt_preset.dart';
 import '../repositories/world_book_repository.dart';
 import '../repositories/story_state_repository.dart';
 
@@ -33,8 +34,10 @@ class BuildPrompt {
     String? systemPromptOverride,
     String? summary,
     List<Character> allAvailableCharacters = const [],
+    PromptPreset? promptPreset,
   }) async {
     final promptMessages = <Message>[];
+    final activePreset = promptPreset ?? PromptPreset.builtInPresets().first;
     int tokenBudget = config.contextWindow - config.maxTokens;
 
     // 1. System prompt
@@ -44,6 +47,7 @@ class BuildPrompt {
       username,
       userDescription,
       systemPromptOverride,
+      activePreset,
     );
     promptMessages.add(
       Message(
@@ -159,21 +163,14 @@ class BuildPrompt {
     // 4. World book entries stay close to recent messages because they are
     // driven by changing conversation text. A short lock avoids prefix jitter.
     if (worldBookIds.isNotEmpty) {
-      final allMatchedEntries = <WorldBookEntry>[];
       final recentText = messages.reversed
           .take(12)
           .map((m) => m.content)
           .join(' ');
-      for (final wbId in worldBookIds) {
-        final entriesResult = await worldBookRepository.matchEntries(
-          wbId,
-          recentText,
-        );
-        entriesResult.fold(
-          (failure) => null,
-          (entries) => allMatchedEntries.addAll(entries),
-        );
-      }
+      final allMatchedEntries = await _collectWorldBookEntries(
+        worldBookIds: worldBookIds,
+        seedText: recentText,
+      );
 
       final selectedEntries = _selectWorldBookEntries(
         chatId: chatId,
@@ -183,7 +180,9 @@ class BuildPrompt {
       );
 
       if (selectedEntries.isNotEmpty) {
-        final worldContext = selectedEntries.map((e) => e.content).join('\n\n');
+        final worldContext = selectedEntries
+            .map((entry) => '### ${entry.name}\n${entry.content}')
+            .join('\n\n');
         tokenBudget -= TokenEstimator.estimate(worldContext);
         if (tokenBudget > 0) {
           promptMessages.add(
@@ -231,11 +230,53 @@ class BuildPrompt {
 
       final formattedContent = msg.content.trim().startsWith('[')
           ? msg.content
-          : '$prefix: ${msg.content}';
+          : _formatHistoryMessage(
+              activePreset,
+              speaker: prefix.replaceAll(RegExp(r'^\[|\]$'), ''),
+              message: msg.content,
+            );
       promptMessages.add(msg.copyWith(content: formattedContent));
     }
 
     return Right(promptMessages);
+  }
+
+  Future<List<WorldBookEntry>> _collectWorldBookEntries({
+    required List<String> worldBookIds,
+    required String seedText,
+  }) async {
+    final selected = <String, WorldBookEntry>{};
+    var frontierText = seedText;
+
+    for (var round = 0; round < 3; round++) {
+      if (frontierText.trim().isEmpty && round > 0) break;
+
+      final roundMatches = <WorldBookEntry>[];
+      for (final wbId in worldBookIds) {
+        final entriesResult = await worldBookRepository.matchEntries(
+          wbId,
+          frontierText,
+        );
+        entriesResult.fold(
+          (_) => null,
+          (entries) => roundMatches.addAll(entries),
+        );
+      }
+
+      final newEntries = <WorldBookEntry>[];
+      for (final entry in roundMatches) {
+        if (selected.containsKey(entry.id)) continue;
+        selected[entry.id] = entry;
+        newEntries.add(entry);
+      }
+      if (newEntries.isEmpty) break;
+
+      frontierText = newEntries
+          .map((entry) => '${entry.name}\n${entry.content}')
+          .join('\n\n');
+    }
+
+    return selected.values.toList();
   }
 
   List<WorldBookEntry> _selectWorldBookEntries({
@@ -277,7 +318,11 @@ class BuildPrompt {
     }
 
     final stableEntries = locks.values.toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
+      ..sort((a, b) {
+        final priorityCompare = b.entry.priority.compareTo(a.entry.priority);
+        if (priorityCompare != 0) return priorityCompare;
+        return a.order.compareTo(b.order);
+      });
 
     final selectedEntries = <WorldBookEntry>[];
     var worldContextTokens = 0;
@@ -301,59 +346,150 @@ class BuildPrompt {
     String? username,
     String? userDescription,
     String? systemPromptOverride,
+    PromptPreset promptPreset,
   ) {
     final userName = username ?? 'User';
     final userDesc = userDescription ?? '';
+    final selectedCharacters = _orderCharacters(allCharacters, activeCharacter);
     final customPrompt = systemPromptOverride?.trim().isNotEmpty == true
         ? systemPromptOverride!.trim()
-        : activeCharacter?.systemPrompt ?? '';
+        : _buildCharacterInstructions(selectedCharacters, promptPreset);
 
-    if (activeCharacter == null) {
-      final characterPrompt = allCharacters.isNotEmpty
-          ? '\n## Optional Characters in this Chat\n${allCharacters.map((c) => '- Name: ${c.name}\n  Description: ${c.description}').join('\n')}'
-          : '';
-
-      return '''You are a flexible chat, writing, and roleplay assistant.
-No character is required for this conversation. If the user asks for story or roleplay output, you may narrate as [DM] and may use any optional character context below when it is relevant.$characterPrompt
-
-$customPrompt
-
-## Output Rules
-1. Follow the user's latest intent first. If this is roleplay or story output, speaker-prefixed blocks are allowed.
-2. Use `[DM]: narration` for environment, scene description, or action outcomes when a narrator voice is useful.
-3. Only speak as a named character when the user has clearly asked for that character or provided enough context.
-4. The user is named $userName. The user can also speak as [DM] or as a character using a `[Name]:` prefix in the history.
-5. Do not add meta-commentary unless the user explicitly asks for explanation.
-
-The user's description/role is: $userDesc''';
+    if (selectedCharacters.isEmpty) {
+      return _renderSystemTemplate(
+        promptPreset,
+        variables: {
+          'base_system_prompt':
+              'You are a flexible chat, writing, and roleplay assistant.\n'
+              'No character is required for this conversation. If the user asks for story or roleplay output, you may narrate as [DM].',
+          'preset_system_prompt': promptPreset.systemPrompt,
+          'character_section': '',
+          'character_instructions_section': customPrompt.isEmpty
+              ? ''
+              : '## Session Instructions\n$customPrompt',
+          'user': userName,
+          'user_description': userDesc,
+        },
+      );
     }
 
-    final otherChars = allCharacters.where((c) => c.id != activeCharacter.id);
-    final otherCharsPrompt = otherChars.isNotEmpty
-        ? '\n## Other Characters in this Group Chat\n${otherChars.map((c) => '- Name: ${c.name}\n  Description: ${c.description}').join('\n')}'
+    final characterRoster = selectedCharacters
+        .map((c) => _formatCharacterForPrompt(c, promptPreset))
+        .join('\n');
+    final customSection = customPrompt.isNotEmpty
+        ? '\n\n## Character Instructions\n$customPrompt'
         : '';
 
-    return '''You are a group chat roleplay orchestrator and narrator (DM).
-Stay in character at all times. You can write narrations or describe scenes as [DM], and speak/act as any of the characters in the group chat:
-- Name: ${activeCharacter.name} (Primary character)
-  Description: ${activeCharacter.description}
-$otherCharsPrompt
+    return _renderSystemTemplate(
+      promptPreset,
+      variables: {
+        'base_system_prompt':
+            'You are a group chat roleplay orchestrator and narrator (DM).\n'
+            'Stay in character at all times. You can write narrations or describe scenes as [DM], and speak/act as any of the selected characters in this chat.',
+        'preset_system_prompt': promptPreset.systemPrompt,
+        'character_section': '## Characters in this Chat\n$characterRoster',
+        'character_instructions_section': customSection.trim(),
+        'user': userName,
+        'user_description': userDesc,
+      },
+    );
+  }
 
-$customPrompt
+  List<Character> _orderCharacters(
+    List<Character> allCharacters,
+    Character? activeCharacter,
+  ) {
+    if (activeCharacter == null) return allCharacters;
 
-## Critical Multi-Character / DM Rules
-1. When generating a response, you can output dialogue/actions for characters, or scene narration as [DM].
-2. Every block of content you output MUST start with a speaker label in brackets at the beginning of a line:
-   - Use `[DM]: narration` for environment/scene description or action outcome.
-   - Use `[Character Name]: content` for character dialogue and actions (e.g. `[${activeCharacter.name}]: ...`).
-   Example:
-   [DM]: Carter nods slowly.
-   [${activeCharacter.name}]: "Who goes there?"
-3. Not all characters must speak in every turn. Only generate output for characters who have something meaningful to say or react to in this context. If no character needs to speak, just use [DM] to describe the scene.
-4. The user is named $userName. The user can also roleplay/speak as characters or as [DM]. Pay attention to who is speaking based on their `[Name]:` prefix in the history.
-5. Do not include any meta-commentary, explanations, or quotes around the whole block. Only output the speaker-prefixed lines. Keep the tone engaging and atmospheric.
+    final ordered = <Character>[activeCharacter];
+    for (final character in allCharacters) {
+      if (character.id != activeCharacter.id) {
+        ordered.add(character);
+      }
+    }
+    return ordered;
+  }
 
-The user's description/role is: $userDesc''';
+  String _buildCharacterInstructions(
+    List<Character> characters,
+    PromptPreset promptPreset,
+  ) {
+    final instructions = <String>[];
+    for (final character in characters) {
+      final systemPrompt = character.systemPrompt?.trim();
+      final examples = character.exampleMessages?.trim();
+      if ((systemPrompt == null || systemPrompt.isEmpty) &&
+          (examples == null || examples.isEmpty)) {
+        continue;
+      }
+      final sections = [
+        if (systemPrompt != null && systemPrompt.isNotEmpty) systemPrompt,
+        if (examples != null && examples.isNotEmpty)
+          '${promptPreset.exampleSeparator}\n$examples',
+      ];
+      instructions.add('### ${character.name}\n${sections.join('\n\n')}');
+    }
+    return instructions.join('\n\n');
+  }
+
+  String _formatCharacterForPrompt(
+    Character character,
+    PromptPreset promptPreset,
+  ) {
+    final lines = [
+      '- Name: ${character.name}',
+      '  Description: ${character.description}',
+      if (character.greeting.trim().isNotEmpty)
+        '  Greeting: ${character.greeting}',
+    ];
+    return _applyMacros(lines.join('\n'), promptPreset);
+  }
+
+  String _formatHistoryMessage(
+    PromptPreset promptPreset, {
+    required String speaker,
+    required String message,
+  }) {
+    final template = promptPreset.instructTemplate.trim().isEmpty
+        ? PromptPreset.defaultInstructTemplate
+        : promptPreset.instructTemplate;
+    return _applyMacros(
+      _renderTemplate(template, {'speaker': speaker, 'message': message}),
+      promptPreset,
+    );
+  }
+
+  String _renderSystemTemplate(
+    PromptPreset promptPreset, {
+    required Map<String, String> variables,
+  }) {
+    return _applyMacros(
+      _renderTemplate(
+        promptPreset.contextTemplate,
+        variables,
+      ).replaceAll(RegExp(r'\n{3,}'), '\n\n').trim(),
+      promptPreset,
+    );
+  }
+
+  String _renderTemplate(String template, Map<String, String> variables) {
+    var rendered = template;
+    for (final entry in variables.entries) {
+      rendered = rendered
+          .replaceAll('{{${entry.key}}}', entry.value)
+          .replaceAll('{${entry.key}}', entry.value);
+    }
+    return rendered;
+  }
+
+  String _applyMacros(String value, PromptPreset promptPreset) {
+    var rendered = value;
+    for (final entry in promptPreset.macros.entries) {
+      rendered = rendered
+          .replaceAll('{{${entry.key}}}', entry.value)
+          .replaceAll('{${entry.key}}', entry.value);
+    }
+    return rendered;
   }
 }
 

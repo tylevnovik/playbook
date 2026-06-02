@@ -1,0 +1,141 @@
+import 'package:dartz/dartz.dart';
+
+import '../../core/constants/app_constants.dart';
+import '../../core/error/failures.dart';
+import '../../core/utils/token_estimator.dart';
+import '../entities/character.dart';
+import '../entities/chat.dart';
+import '../entities/llm_config.dart';
+import '../entities/message.dart';
+import '../entities/prompt_preset.dart';
+import '../repositories/settings_repository.dart';
+import 'build_prompt.dart';
+
+class BuildPromptPreview {
+  final SettingsRepository settingsRepository;
+  final BuildPrompt buildPrompt;
+
+  BuildPromptPreview({
+    required this.settingsRepository,
+    required this.buildPrompt,
+  });
+
+  Future<Either<Failure, PromptPreview>> call({
+    required Chat chat,
+    required List<Character> characters,
+    required List<Character> allAvailableCharacters,
+    required List<Message> messages,
+    double? temperature,
+    int? maxTokens,
+    String? systemPromptOverride,
+  }) async {
+    final configResult = await settingsRepository.getDefaultLlmConfig();
+    return await configResult.fold((failure) async => Left(failure), (
+      config,
+    ) async {
+      final promptPresetResult = await settingsRepository
+          .getDefaultPromptPreset();
+      final promptPreset = promptPresetResult.fold(
+        (_) => PromptPreset.builtInPresets().first,
+        (value) => value,
+      );
+      final effectiveConfig = config.copyWith(
+        temperature: temperature,
+        maxTokens: maxTokens,
+        stopStrings: promptPreset.stopStrings,
+      );
+
+      final usernameResult = await settingsRepository.getString(
+        AppConstants.keyUsername,
+      );
+      final username = usernameResult.fold(
+        (_) => 'User',
+        (value) => value ?? 'User',
+      );
+
+      final userDescResult = await settingsRepository.getString(
+        AppConstants.keyUserDescription,
+      );
+      final userDescription = userDescResult.fold(
+        (_) => '',
+        (value) => value ?? '',
+      );
+
+      final promptResult = await buildPrompt(
+        chatId: chat.id,
+        activeCharacter: null,
+        allCharacters: characters,
+        worldBookIds: chat.worldBookIds,
+        messages: messages,
+        config: effectiveConfig,
+        username: username,
+        userDescription: userDescription,
+        systemPromptOverride: systemPromptOverride,
+        summary: chat.summary,
+        allAvailableCharacters: allAvailableCharacters,
+        promptPreset: promptPreset,
+      );
+
+      return promptResult.map(
+        (promptMessages) => PromptPreview(
+          config: effectiveConfig,
+          promptPreset: promptPreset,
+          messages: promptMessages,
+          sections: promptMessages.map(_sectionForMessage).toList(),
+          estimatedTokens: promptMessages.fold<int>(
+            0,
+            (sum, message) => sum + TokenEstimator.estimate(message.content),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class PromptPreview {
+  final LlmConfig config;
+  final PromptPreset promptPreset;
+  final List<Message> messages;
+  final List<PromptPreviewSection> sections;
+  final int estimatedTokens;
+
+  const PromptPreview({
+    required this.config,
+    required this.promptPreset,
+    required this.messages,
+    required this.sections,
+    required this.estimatedTokens,
+  });
+}
+
+class PromptPreviewSection {
+  final String id;
+  final String role;
+  final String source;
+  final String content;
+  final int estimatedTokens;
+
+  const PromptPreviewSection({
+    required this.id,
+    required this.role,
+    required this.source,
+    required this.content,
+    required this.estimatedTokens,
+  });
+}
+
+PromptPreviewSection _sectionForMessage(Message message) {
+  return PromptPreviewSection(
+    id: message.id,
+    role: message.role.name,
+    source: switch (message.id) {
+      'system' => 'prompt_preset',
+      'summary' => 'chat_summary',
+      'story_states_context' => 'story_states',
+      'world_context' => 'world_books',
+      _ => 'conversation_history',
+    },
+    content: message.content,
+    estimatedTokens: TokenEstimator.estimate(message.content),
+  );
+}
