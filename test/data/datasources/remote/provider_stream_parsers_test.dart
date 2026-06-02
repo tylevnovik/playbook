@@ -190,8 +190,10 @@ void main() {
     final samplerConfig = config.copyWith(
       topP: 0.9,
       topK: 40,
+      minP: 0.05,
       frequencyPenalty: 0.2,
       presencePenalty: -0.1,
+      repetitionPenalty: 1.12,
       seed: 1234,
     );
     final messages = [
@@ -209,8 +211,10 @@ void main() {
       config: samplerConfig,
     );
     expect(openAi['top_p'], 0.9);
+    expect(openAi['min_p'], 0.05);
     expect(openAi['frequency_penalty'], 0.2);
     expect(openAi['presence_penalty'], -0.1);
+    expect(openAi['repetition_penalty'], 1.12);
     expect(openAi['seed'], 1234);
     expect(openAi.containsKey('top_k'), isFalse);
 
@@ -220,7 +224,9 @@ void main() {
     ).body!;
     expect(anthropic['top_p'], 0.9);
     expect(anthropic['top_k'], 40);
+    expect(anthropic.containsKey('min_p'), isFalse);
     expect(anthropic.containsKey('frequency_penalty'), isFalse);
+    expect(anthropic.containsKey('repetition_penalty'), isFalse);
     expect(anthropic.containsKey('seed'), isFalse);
 
     final gemini = buildGeminiGenerateContentRequest(

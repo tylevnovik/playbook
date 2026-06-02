@@ -15,8 +15,10 @@ class LlmConfig extends Equatable {
   final List<String> stopStrings;
   final double? topP;
   final int? topK;
+  final double? minP;
   final double? frequencyPenalty;
   final double? presencePenalty;
+  final double? repetitionPenalty;
   final int? seed;
 
   const LlmConfig({
@@ -32,8 +34,10 @@ class LlmConfig extends Equatable {
     this.stopStrings = const [],
     this.topP,
     this.topK,
+    this.minP,
     this.frequencyPenalty,
     this.presencePenalty,
+    this.repetitionPenalty,
     this.seed,
   });
 
@@ -50,8 +54,10 @@ class LlmConfig extends Equatable {
     List<String>? stopStrings,
     double? topP,
     int? topK,
+    double? minP,
     double? frequencyPenalty,
     double? presencePenalty,
+    double? repetitionPenalty,
     int? seed,
   }) {
     return LlmConfig(
@@ -67,8 +73,10 @@ class LlmConfig extends Equatable {
       stopStrings: stopStrings ?? this.stopStrings,
       topP: topP ?? this.topP,
       topK: topK ?? this.topK,
+      minP: minP ?? this.minP,
       frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
       presencePenalty: presencePenalty ?? this.presencePenalty,
+      repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
       seed: seed ?? this.seed,
     );
   }
@@ -87,8 +95,10 @@ class LlmConfig extends Equatable {
     stopStrings,
     topP,
     topK,
+    minP,
     frequencyPenalty,
     presencePenalty,
+    repetitionPenalty,
     seed,
   ];
 }
@@ -105,8 +115,10 @@ class LlmProviderProfile extends Equatable {
   final bool isBuiltIn;
   final double? topP;
   final int? topK;
+  final double? minP;
   final double? frequencyPenalty;
   final double? presencePenalty;
+  final double? repetitionPenalty;
   final int? seed;
 
   const LlmProviderProfile({
@@ -121,8 +133,10 @@ class LlmProviderProfile extends Equatable {
     this.isBuiltIn = false,
     this.topP,
     this.topK,
+    this.minP,
     this.frequencyPenalty,
     this.presencePenalty,
+    this.repetitionPenalty,
     this.seed,
   });
 
@@ -138,8 +152,10 @@ class LlmProviderProfile extends Equatable {
       maxTokens: maxTokens,
       topP: topP,
       topK: topK,
+      minP: minP,
       frequencyPenalty: frequencyPenalty,
       presencePenalty: presencePenalty,
+      repetitionPenalty: repetitionPenalty,
       seed: seed,
     );
   }
@@ -156,8 +172,10 @@ class LlmProviderProfile extends Equatable {
     bool? isBuiltIn,
     double? topP,
     int? topK,
+    double? minP,
     double? frequencyPenalty,
     double? presencePenalty,
+    double? repetitionPenalty,
     int? seed,
   }) {
     return LlmProviderProfile(
@@ -172,8 +190,10 @@ class LlmProviderProfile extends Equatable {
       isBuiltIn: isBuiltIn ?? this.isBuiltIn,
       topP: topP ?? this.topP,
       topK: topK ?? this.topK,
+      minP: minP ?? this.minP,
       frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
       presencePenalty: presencePenalty ?? this.presencePenalty,
+      repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
       seed: seed ?? this.seed,
     );
   }
@@ -191,8 +211,10 @@ class LlmProviderProfile extends Equatable {
       'is_built_in': isBuiltIn,
       'top_p': topP,
       'top_k': topK,
+      'min_p': minP,
       'frequency_penalty': frequencyPenalty,
       'presence_penalty': presencePenalty,
+      'repetition_penalty': repetitionPenalty,
       'seed': seed,
     };
   }
@@ -216,8 +238,10 @@ class LlmProviderProfile extends Equatable {
       isBuiltIn: json['is_built_in'] as bool? ?? false,
       topP: _readDouble(json['top_p']),
       topK: _readInt(json['top_k']),
+      minP: _readDouble(json['min_p']),
       frequencyPenalty: _readDouble(json['frequency_penalty']),
       presencePenalty: _readDouble(json['presence_penalty']),
+      repetitionPenalty: _readDouble(json['repetition_penalty']),
       seed: _readInt(json['seed']),
     );
   }
@@ -235,8 +259,10 @@ class LlmProviderProfile extends Equatable {
     isBuiltIn,
     topP,
     topK,
+    minP,
     frequencyPenalty,
     presencePenalty,
+    repetitionPenalty,
     seed,
   ];
 }

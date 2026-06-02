@@ -13,10 +13,13 @@ Map<String, dynamic> buildOpenAiChatRequest({
     'temperature': config.temperature,
     'max_tokens': config.maxTokens,
     if (config.topP != null) 'top_p': config.topP,
+    if (config.minP != null) 'min_p': config.minP,
     if (config.frequencyPenalty != null)
       'frequency_penalty': config.frequencyPenalty,
     if (config.presencePenalty != null)
       'presence_penalty': config.presencePenalty,
+    if (config.repetitionPenalty != null)
+      'repetition_penalty': config.repetitionPenalty,
     if (config.seed != null) 'seed': config.seed,
     if (config.stopStrings.isNotEmpty) 'stop': config.stopStrings,
     if (stream) 'stream': true,

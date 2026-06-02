@@ -135,6 +135,43 @@ void main() {
     expect(prefs.getString(AppConstants.keyMediaAssets), isNotNull);
   });
 
+  test('provider profiles persist advanced sampler controls', () async {
+    const profile = LlmProviderProfile(
+      id: 'custom_openrouter',
+      name: 'OpenRouter',
+      providerType: LlmProviderType.openai,
+      apiKey: 'key',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'openai/gpt-4.1',
+      contextWindow: 1048576,
+      maxTokens: 2048,
+      topP: 0.9,
+      minP: 0.05,
+      frequencyPenalty: 0.2,
+      presencePenalty: -0.1,
+      repetitionPenalty: 1.12,
+      seed: 1234,
+    );
+
+    await repository.saveProviderProfiles(const [profile]);
+
+    final profiles = (await repository.getProviderProfiles()).getOrElse(
+      () => const [],
+    );
+    final restored = profiles.firstWhere(
+      (item) => item.id == 'custom_openrouter',
+    );
+
+    expect(restored.minP, 0.05);
+    expect(restored.repetitionPenalty, 1.12);
+    expect(restored.toConfig().minP, 0.05);
+    expect(restored.toConfig().repetitionPenalty, 1.12);
+    expect(
+      prefs.getString(AppConstants.keyProviderProfiles),
+      contains('repetition_penalty'),
+    );
+  });
+
   test('model catalog snapshots persist by provider profile', () async {
     final snapshot = ModelCatalogSnapshot(
       providerProfileId: 'profile_openrouter',

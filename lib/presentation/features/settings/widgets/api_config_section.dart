@@ -213,8 +213,10 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   late final TextEditingController _modelController;
   late final TextEditingController _topPController;
   late final TextEditingController _topKController;
+  late final TextEditingController _minPController;
   late final TextEditingController _frequencyPenaltyController;
   late final TextEditingController _presencePenaltyController;
+  late final TextEditingController _repetitionPenaltyController;
   late final TextEditingController _seedController;
 
   @override
@@ -230,11 +232,17 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _topKController = TextEditingController(
       text: _formatOptional(widget.profile.topK),
     );
+    _minPController = TextEditingController(
+      text: _formatOptional(widget.profile.minP),
+    );
     _frequencyPenaltyController = TextEditingController(
       text: _formatOptional(widget.profile.frequencyPenalty),
     );
     _presencePenaltyController = TextEditingController(
       text: _formatOptional(widget.profile.presencePenalty),
+    );
+    _repetitionPenaltyController = TextEditingController(
+      text: _formatOptional(widget.profile.repetitionPenalty),
     );
     _seedController = TextEditingController(
       text: _formatOptional(widget.profile.seed),
@@ -250,6 +258,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _syncController(_modelController, widget.profile.model);
     _syncController(_topPController, _formatOptional(widget.profile.topP));
     _syncController(_topKController, _formatOptional(widget.profile.topK));
+    _syncController(_minPController, _formatOptional(widget.profile.minP));
     _syncController(
       _frequencyPenaltyController,
       _formatOptional(widget.profile.frequencyPenalty),
@@ -257,6 +266,10 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _syncController(
       _presencePenaltyController,
       _formatOptional(widget.profile.presencePenalty),
+    );
+    _syncController(
+      _repetitionPenaltyController,
+      _formatOptional(widget.profile.repetitionPenalty),
     );
     _syncController(_seedController, _formatOptional(widget.profile.seed));
   }
@@ -269,8 +282,10 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _modelController.dispose();
     _topPController.dispose();
     _topKController.dispose();
+    _minPController.dispose();
     _frequencyPenaltyController.dispose();
     _presencePenaltyController.dispose();
+    _repetitionPenaltyController.dispose();
     _seedController.dispose();
     super.dispose();
   }
@@ -476,6 +491,42 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                 children: [
                   Expanded(
                     child: TextFormField(
+                      key: ValueKey('min_p_${profile.id}'),
+                      controller: _minPController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: loc.get('minP'),
+                        hintText: loc.get('providerDefault'),
+                      ),
+                      onChanged: (_) =>
+                          widget.onSaveProvider(_currentProfile()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      key: ValueKey('repetition_penalty_${profile.id}'),
+                      controller: _repetitionPenaltyController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: loc.get('repetitionPenalty'),
+                        hintText: loc.get('providerDefault'),
+                      ),
+                      onChanged: (_) =>
+                          widget.onSaveProvider(_currentProfile()),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
                       key: ValueKey('frequency_penalty_${profile.id}'),
                       controller: _frequencyPenaltyController,
                       keyboardType: const TextInputType.numberWithOptions(
@@ -648,8 +699,12 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       isBuiltIn: widget.profile.isBuiltIn,
       topP: _parseNullableDouble(_topPController.text),
       topK: _parseNullableInt(_topKController.text),
+      minP: _parseNullableDouble(_minPController.text),
       frequencyPenalty: _parseNullableDouble(_frequencyPenaltyController.text),
       presencePenalty: _parseNullableDouble(_presencePenaltyController.text),
+      repetitionPenalty: _parseNullableDouble(
+        _repetitionPenaltyController.text,
+      ),
       seed: _parseNullableInt(_seedController.text),
     );
   }
