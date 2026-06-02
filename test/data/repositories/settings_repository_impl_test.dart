@@ -172,6 +172,9 @@ void main() {
       repetitionPenalty: 1.12,
       seed: 1234,
       logitBias: {'123': -5.0, '456': 2.0},
+      logprobs: true,
+      topLogprobs: 5,
+      reasoningEffort: 'medium',
     );
 
     await repository.saveProviderProfiles(const [profile]);
@@ -186,12 +189,22 @@ void main() {
     expect(restored.minP, 0.05);
     expect(restored.repetitionPenalty, 1.12);
     expect(restored.logitBias, {'123': -5.0, '456': 2.0});
+    expect(restored.logprobs, isTrue);
+    expect(restored.topLogprobs, 5);
+    expect(restored.reasoningEffort, 'medium');
     expect(restored.toConfig().minP, 0.05);
     expect(restored.toConfig().repetitionPenalty, 1.12);
     expect(restored.toConfig().logitBias, {'123': -5.0, '456': 2.0});
+    expect(restored.toConfig().logprobs, isTrue);
+    expect(restored.toConfig().topLogprobs, 5);
+    expect(restored.toConfig().reasoningEffort, 'medium');
     expect(
       prefs.getString(AppConstants.keyProviderProfiles),
       contains('repetition_penalty'),
+    );
+    expect(
+      prefs.getString(AppConstants.keyProviderProfiles),
+      contains('reasoning_effort'),
     );
   });
 

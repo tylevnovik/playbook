@@ -21,6 +21,9 @@ class LlmConfig extends Equatable {
   final double? repetitionPenalty;
   final int? seed;
   final Map<String, double> logitBias;
+  final bool? logprobs;
+  final int? topLogprobs;
+  final String? reasoningEffort;
 
   const LlmConfig({
     this.providerId,
@@ -41,6 +44,9 @@ class LlmConfig extends Equatable {
     this.repetitionPenalty,
     this.seed,
     this.logitBias = const {},
+    this.logprobs,
+    this.topLogprobs,
+    this.reasoningEffort,
   });
 
   LlmConfig copyWith({
@@ -62,6 +68,9 @@ class LlmConfig extends Equatable {
     double? repetitionPenalty,
     int? seed,
     Map<String, double>? logitBias,
+    bool? logprobs,
+    int? topLogprobs,
+    String? reasoningEffort,
   }) {
     return LlmConfig(
       providerId: providerId ?? this.providerId,
@@ -82,6 +91,9 @@ class LlmConfig extends Equatable {
       repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
       seed: seed ?? this.seed,
       logitBias: logitBias ?? this.logitBias,
+      logprobs: logprobs ?? this.logprobs,
+      topLogprobs: topLogprobs ?? this.topLogprobs,
+      reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     );
   }
 
@@ -105,6 +117,9 @@ class LlmConfig extends Equatable {
     repetitionPenalty,
     seed,
     logitBias,
+    logprobs,
+    topLogprobs,
+    reasoningEffort,
   ];
 }
 
@@ -126,6 +141,9 @@ class LlmProviderProfile extends Equatable {
   final double? repetitionPenalty;
   final int? seed;
   final Map<String, double> logitBias;
+  final bool? logprobs;
+  final int? topLogprobs;
+  final String? reasoningEffort;
 
   const LlmProviderProfile({
     required this.id,
@@ -145,6 +163,9 @@ class LlmProviderProfile extends Equatable {
     this.repetitionPenalty,
     this.seed,
     this.logitBias = const {},
+    this.logprobs,
+    this.topLogprobs,
+    this.reasoningEffort,
   });
 
   LlmConfig toConfig() {
@@ -165,6 +186,9 @@ class LlmProviderProfile extends Equatable {
       repetitionPenalty: repetitionPenalty,
       seed: seed,
       logitBias: logitBias,
+      logprobs: logprobs,
+      topLogprobs: topLogprobs,
+      reasoningEffort: reasoningEffort,
     );
   }
 
@@ -186,6 +210,9 @@ class LlmProviderProfile extends Equatable {
     double? repetitionPenalty,
     int? seed,
     Map<String, double>? logitBias,
+    bool? logprobs,
+    int? topLogprobs,
+    String? reasoningEffort,
   }) {
     return LlmProviderProfile(
       id: id ?? this.id,
@@ -205,6 +232,9 @@ class LlmProviderProfile extends Equatable {
       repetitionPenalty: repetitionPenalty ?? this.repetitionPenalty,
       seed: seed ?? this.seed,
       logitBias: logitBias ?? this.logitBias,
+      logprobs: logprobs ?? this.logprobs,
+      topLogprobs: topLogprobs ?? this.topLogprobs,
+      reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     );
   }
 
@@ -227,6 +257,9 @@ class LlmProviderProfile extends Equatable {
       'repetition_penalty': repetitionPenalty,
       'seed': seed,
       'logit_bias': logitBias,
+      'logprobs': logprobs,
+      'top_logprobs': topLogprobs,
+      'reasoning_effort': reasoningEffort,
     };
   }
 
@@ -255,6 +288,9 @@ class LlmProviderProfile extends Equatable {
       repetitionPenalty: _readDouble(json['repetition_penalty']),
       seed: _readInt(json['seed']),
       logitBias: _readLogitBias(json['logit_bias']),
+      logprobs: _readBool(json['logprobs']),
+      topLogprobs: _readInt(json['top_logprobs']),
+      reasoningEffort: _readReasoningEffort(json['reasoning_effort']),
     );
   }
 
@@ -277,6 +313,9 @@ class LlmProviderProfile extends Equatable {
     repetitionPenalty,
     seed,
     logitBias,
+    logprobs,
+    topLogprobs,
+    reasoningEffort,
   ];
 }
 
@@ -291,6 +330,26 @@ int? _readInt(Object? value) {
   if (value is int) return value;
   if (value is num) return value.toInt();
   if (value is String) return int.tryParse(value);
+  return null;
+}
+
+bool? _readBool(Object? value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) {
+    final normalized = value.toLowerCase().trim();
+    if (['true', '1', 'yes', 'on'].contains(normalized)) return true;
+    if (['false', '0', 'no', 'off'].contains(normalized)) return false;
+  }
+  return null;
+}
+
+String? _readReasoningEffort(Object? value) {
+  if (value is! String) return null;
+  final normalized = value.toLowerCase().trim();
+  if (['minimal', 'low', 'medium', 'high'].contains(normalized)) {
+    return normalized;
+  }
   return null;
 }
 

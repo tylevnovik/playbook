@@ -196,6 +196,9 @@ void main() {
       repetitionPenalty: 1.12,
       seed: 1234,
       logitBias: const {'123': -5.0, '456': 2.0},
+      logprobs: true,
+      topLogprobs: 5,
+      reasoningEffort: 'medium',
     );
     final messages = [
       Message(
@@ -218,6 +221,9 @@ void main() {
     expect(openAi['repetition_penalty'], 1.12);
     expect(openAi['seed'], 1234);
     expect(openAi['logit_bias'], {'123': -5.0, '456': 2.0});
+    expect(openAi['logprobs'], isTrue);
+    expect(openAi['top_logprobs'], 5);
+    expect(openAi['reasoning_effort'], 'medium');
     expect(openAi.containsKey('top_k'), isFalse);
 
     final anthropic = buildAnthropicMessagesRequest(
@@ -231,6 +237,8 @@ void main() {
     expect(anthropic.containsKey('repetition_penalty'), isFalse);
     expect(anthropic.containsKey('seed'), isFalse);
     expect(anthropic.containsKey('logit_bias'), isFalse);
+    expect(anthropic.containsKey('logprobs'), isFalse);
+    expect(anthropic.containsKey('reasoning_effort'), isFalse);
 
     final gemini = buildGeminiGenerateContentRequest(
       messages: messages,

@@ -219,6 +219,9 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   late final TextEditingController _repetitionPenaltyController;
   late final TextEditingController _seedController;
   late final TextEditingController _logitBiasController;
+  late final TextEditingController _topLogprobsController;
+  late bool _logprobsEnabled;
+  late String _reasoningEffort;
 
   @override
   void initState() {
@@ -251,6 +254,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _logitBiasController = TextEditingController(
       text: _formatLogitBias(widget.profile.logitBias),
     );
+    _topLogprobsController = TextEditingController(
+      text: _formatOptional(widget.profile.topLogprobs),
+    );
+    _logprobsEnabled = widget.profile.logprobs ?? false;
+    _reasoningEffort = widget.profile.reasoningEffort ?? '';
   }
 
   @override
@@ -280,6 +288,12 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       _logitBiasController,
       _formatLogitBias(widget.profile.logitBias),
     );
+    _syncController(
+      _topLogprobsController,
+      _formatOptional(widget.profile.topLogprobs),
+    );
+    _logprobsEnabled = widget.profile.logprobs ?? false;
+    _reasoningEffort = widget.profile.reasoningEffort ?? '';
   }
 
   @override
@@ -296,6 +310,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _repetitionPenaltyController.dispose();
     _seedController.dispose();
     _logitBiasController.dispose();
+    _topLogprobsController.dispose();
     super.dispose();
   }
 
@@ -592,6 +607,68 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                 ),
                 onChanged: (_) => widget.onSaveProvider(_currentProfile()),
               ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(loc.get('logprobs')),
+                value: _logprobsEnabled,
+                onChanged: (value) {
+                  setState(() => _logprobsEnabled = value);
+                  widget.onSaveProvider(_currentProfile());
+                },
+              ),
+              if (_logprobsEnabled) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: ValueKey('top_logprobs_${profile.id}'),
+                  controller: _topLogprobsController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: loc.get('topLogprobs'),
+                    hintText: loc.get('providerDefault'),
+                  ),
+                  onChanged: (_) => widget.onSaveProvider(_currentProfile()),
+                ),
+              ],
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _reasoningEffort.isEmpty
+                    ? 'default'
+                    : _reasoningEffort,
+                decoration: InputDecoration(
+                  labelText: loc.get('reasoningEffort'),
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'default',
+                    child: Text(loc.get('providerDefault')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'minimal',
+                    child: Text(loc.get('reasoningEffortMinimal')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'low',
+                    child: Text(loc.get('reasoningEffortLow')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'medium',
+                    child: Text(loc.get('reasoningEffortMedium')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'high',
+                    child: Text(loc.get('reasoningEffortHigh')),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    _reasoningEffort = value == null || value == 'default'
+                        ? ''
+                        : value;
+                  });
+                  widget.onSaveProvider(_currentProfile());
+                },
+              ),
             ],
             const SizedBox(height: 12),
             Wrap(
@@ -708,6 +785,9 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   }
 
   LlmProviderProfile _currentProfile() {
+    final topLogprobs = _logprobsEnabled
+        ? _parseNullableInt(_topLogprobsController.text)
+        : null;
     return LlmProviderProfile(
       id: widget.profile.id,
       name: _nameController.text,
@@ -728,6 +808,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       ),
       seed: _parseNullableInt(_seedController.text),
       logitBias: _parseLogitBias(_logitBiasController.text),
+      logprobs: _logprobsEnabled ? true : null,
+      topLogprobs: topLogprobs?.clamp(0, 20).toInt(),
+      reasoningEffort: _reasoningEffort.trim().isEmpty
+          ? null
+          : _reasoningEffort,
     );
   }
 
