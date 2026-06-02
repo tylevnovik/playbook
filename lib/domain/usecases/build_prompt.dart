@@ -216,14 +216,19 @@ class BuildPrompt {
       if (msg.senderId == 'dm') {
         prefix = '[DM]';
       } else if (msg.senderId != null) {
-        final persona = _personaForSenderId(msg.senderId, personas);
-        final char = persona == null
+        final importedSpeakerName = _importedSpeakerName(msg.senderId);
+        final persona = importedSpeakerName == null
+            ? _personaForSenderId(msg.senderId, personas)
+            : null;
+        final char = persona == null && importedSpeakerName == null
             ? allCharacters.firstWhereOrNull((c) => c.id == msg.senderId) ??
                   allAvailableCharacters.firstWhereOrNull(
                     (c) => c.id == msg.senderId,
                   )
             : null;
-        if (persona != null) {
+        if (importedSpeakerName != null) {
+          prefix = '[$importedSpeakerName]';
+        } else if (persona != null) {
           prefix = '[${persona.name}]';
         } else if (char != null) {
           prefix = '[${char.name}]';
@@ -505,6 +510,12 @@ class BuildPrompt {
     if (senderId == null || !senderId.startsWith('persona:')) return null;
     final id = senderId.substring('persona:'.length);
     return personas.firstWhereOrNull((persona) => persona.id == id);
+  }
+
+  String? _importedSpeakerName(String? senderId) {
+    if (senderId == null || !senderId.startsWith('st:')) return null;
+    final name = senderId.substring(3).trim();
+    return name.isEmpty ? null : name;
   }
 }
 

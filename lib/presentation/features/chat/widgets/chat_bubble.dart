@@ -271,6 +271,7 @@ class _ChatBubbleState extends State<ChatBubble> {
     final senderChar = widget.availableCharacters.firstWhereOrNull(
       (c) => c.id == widget.message.senderId,
     );
+    final importedSpeakerName = _importedSpeakerName(widget.message.senderId);
     final String displayName;
     final String? displayAvatar;
     final bool isUserImpersonating = isUser && widget.message.senderId != null;
@@ -280,6 +281,9 @@ class _ChatBubbleState extends State<ChatBubble> {
           ? '${senderChar.name} (扮演)'
           : senderChar.name;
       displayAvatar = senderChar.avatarPath;
+    } else if (importedSpeakerName != null) {
+      displayName = importedSpeakerName;
+      displayAvatar = null;
     } else {
       if (isUser) {
         displayName = widget.username;
@@ -487,6 +491,12 @@ class _ChatBubbleState extends State<ChatBubble> {
         ],
       ),
     );
+  }
+
+  String? _importedSpeakerName(String? senderId) {
+    if (senderId == null || !senderId.startsWith('st:')) return null;
+    final name = senderId.substring(3).trim();
+    return name.isEmpty ? null : name;
   }
 
   Widget _buildBranchControls(

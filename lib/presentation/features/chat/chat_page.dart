@@ -29,6 +29,8 @@ import 'widgets/chat_bubble.dart';
 import 'widgets/chat_input.dart';
 import 'widgets/chat_drawer.dart';
 
+enum _ChatExportFormat { playbookJson, sillyTavernJsonl }
+
 class ChatPage extends StatefulWidget {
   final String chatId;
 
@@ -91,15 +93,37 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _exportChatSession(
     BuildContext context,
     ChatLoaded state,
+    _ChatExportFormat format,
   ) async {
     final loc = AppLocalizations.of(context)!;
     try {
       final service = ChatSessionExportService(getIt<ChatRepository>());
-      final jsonContent = await service.exportChat(state.chat.id);
       final safeTitle = _safeFilePart(chatDisplayTitle(state.chat, loc));
-      final fileName =
-          'playbook_chat_${safeTitle}_${DateTime.now().millisecondsSinceEpoch}.json';
-      await saveFileContent(jsonContent, fileName);
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final content = switch (format) {
+        _ChatExportFormat.playbookJson => await service.exportChat(
+          state.chat.id,
+        ),
+        _ChatExportFormat.sillyTavernJsonl =>
+          await service.exportSillyTavernJsonl(
+            state.chat.id,
+            userName: state.username,
+            speakerNames: _speakerNamesForExport(state),
+          ),
+      };
+      final fileName = switch (format) {
+        _ChatExportFormat.playbookJson =>
+          'playbook_chat_${safeTitle}_$timestamp.json',
+        _ChatExportFormat.sillyTavernJsonl =>
+          'sillytavern_chat_${safeTitle}_$timestamp.jsonl',
+      };
+      await saveFileContent(
+        content,
+        fileName,
+        mimeType: format == _ChatExportFormat.sillyTavernJsonl
+            ? 'application/x-jsonlines'
+            : 'application/json',
+      );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(loc.get('exportChatSessionSuccess'))),
@@ -110,6 +134,35 @@ class _ChatPageState extends State<ChatPage> {
         SnackBar(content: Text('${loc.get('exportChatSessionFailed')}: $e')),
       );
     }
+  }
+
+  Map<String, String> _speakerNamesForExport(ChatLoaded state) {
+    return {
+      for (final character in state.allAvailableCharacters)
+        character.id: character.name,
+      for (final persona in state.personas)
+        'persona:${persona.id}': persona.name,
+      'dm': 'DM',
+    };
+  }
+
+  Widget _buildExportMenu(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    return PopupMenuButton<_ChatExportFormat>(
+      icon: const Icon(Icons.download_outlined),
+      tooltip: loc.get('exportChatSession'),
+      onSelected: (format) => _exportChatSession(context, state, format),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: _ChatExportFormat.playbookJson,
+          child: Text(loc.get('exportChatSession')),
+        ),
+        PopupMenuItem(
+          value: _ChatExportFormat.sillyTavernJsonl,
+          child: Text(loc.get('exportSillyTavernJsonl')),
+        ),
+      ],
+    );
   }
 
   String _safeFilePart(String value) {
@@ -207,11 +260,7 @@ class _ChatPageState extends State<ChatPage> {
               tooltip: loc.get('promptPreview'),
               onPressed: () => _showPromptPreviewDialog(context, state),
             ),
-            IconButton(
-              icon: const Icon(Icons.download_outlined),
-              tooltip: loc.get('exportChatSession'),
-              onPressed: () => _exportChatSession(context, state),
-            ),
+            _buildExportMenu(context, state),
             IconButton(
               icon: const Icon(Icons.psychology),
               tooltip: loc.get('aiWorldSettingsExtractor'),
@@ -369,11 +418,7 @@ class _ChatPageState extends State<ChatPage> {
                     tooltip: loc.get('promptPreview'),
                     onPressed: () => _showPromptPreviewDialog(context, state),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.download_outlined),
-                    tooltip: loc.get('exportChatSession'),
-                    onPressed: () => _exportChatSession(context, state),
-                  ),
+                  _buildExportMenu(context, state),
                   IconButton(
                     icon: const Icon(Icons.psychology),
                     tooltip: loc.get('aiWorldSettingsExtractor'),

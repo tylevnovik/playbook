@@ -83,6 +83,69 @@ void main() {
     expect(exported['messages'][1]['is_canon'], isTrue);
   });
 
+  test(
+    'exports SillyTavern JSONL with metadata, speakers, and swipes',
+    () async {
+      final userMessage = Message(
+        id: 'm1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'Look at the harbor.',
+        createdAt: now,
+        senderId: 'persona:rogue',
+      );
+      final mainReply = Message(
+        id: 'm2',
+        chatId: 'chat1',
+        parentId: 'm1',
+        role: MessageRole.assistant,
+        content: 'The fog rolls in.',
+        createdAt: now.add(const Duration(minutes: 1)),
+        senderId: 'char1',
+        isCanon: true,
+      );
+      final alternateReply = Message(
+        id: 'm3',
+        chatId: 'chat1',
+        parentId: 'm1',
+        role: MessageRole.assistant,
+        content: 'A lantern flickers.',
+        createdAt: now.add(const Duration(minutes: 2)),
+        senderId: 'char1',
+      );
+
+      when(
+        () => repository.getChat('chat1'),
+      ).thenAnswer((_) async => Right(chat));
+      when(() => repository.getMessages('chat1')).thenAnswer(
+        (_) async => Right([userMessage, mainReply, alternateReply]),
+      );
+      when(
+        () => repository.getBranchMessages('chat1', null),
+      ).thenAnswer((_) async => Right([userMessage, mainReply]));
+
+      final jsonl = await service.exportSillyTavernJsonl(
+        'chat1',
+        userName: 'Rogue',
+        speakerNames: const {'persona:rogue': 'Rogue', 'char1': 'Mira'},
+      );
+      final lines = jsonl
+          .split('\n')
+          .map((line) => jsonDecode(line) as Map)
+          .toList();
+
+      expect(lines, hasLength(3));
+      expect(lines[0]['user_name'], 'Rogue');
+      expect(lines[0]['character_name'], 'Mira');
+      expect(lines[0]['chat_metadata']['playbook']['title'], 'Harbor Scene');
+      expect(lines[1]['name'], 'Rogue');
+      expect(lines[1]['is_user'], isTrue);
+      expect(lines[2]['name'], 'Mira');
+      expect(lines[2]['swipes'], ['The fog rolls in.', 'A lantern flickers.']);
+      expect(lines[2]['swipe_id'], 0);
+    },
+  );
+
   test('imports chat sessions with remapped message parent ids', () async {
     final importedChat = Chat(
       id: 'new-chat',
@@ -154,4 +217,75 @@ void main() {
       ),
     ).called(1);
   });
+
+  test(
+    'imports SillyTavern JSONL with speaker ids and swipe candidates',
+    () async {
+      final importedChat = Chat(
+        id: 'st-chat',
+        characterIds: const [],
+        worldBookIds: const [],
+        createdAt: now,
+        updatedAt: now,
+      );
+      final savedMessages = <Message>[];
+
+      when(
+        () => repository.createChat(characterIds: const []),
+      ).thenAnswer((_) async => Right(importedChat));
+      when(
+        () => repository.updateChat(any()),
+      ).thenAnswer((_) async => const Right(null));
+      when(() => repository.saveMessage(any())).thenAnswer((invocation) async {
+        final message = invocation.positionalArguments.single as Message;
+        savedMessages.add(message);
+        return Right(message);
+      });
+
+      final importedId = await service.importChat(
+        [
+          jsonEncode({
+            'user_name': 'Rogue',
+            'character_name': 'Mira',
+            'chat_metadata': {'title': 'ST Harbor'},
+          }),
+          jsonEncode({
+            'name': 'Rogue',
+            'is_user': true,
+            'mes': 'Look at the harbor.',
+            'send_date': now.toIso8601String(),
+          }),
+          jsonEncode({
+            'name': 'Mira',
+            'is_user': false,
+            'mes': 'The fog rolls in.',
+            'send_date': now.add(const Duration(minutes: 1)).toIso8601String(),
+            'swipes': ['The fog rolls in.', 'A lantern flickers.'],
+            'swipe_id': 0,
+          }),
+        ].join('\n'),
+      );
+
+      expect(importedId, 'st-chat');
+      expect(savedMessages, hasLength(3));
+      expect(savedMessages[0].role, MessageRole.user);
+      expect(savedMessages[0].senderId, 'st:Rogue');
+      expect(savedMessages[1].role, MessageRole.assistant);
+      expect(savedMessages[1].senderId, 'st:Mira');
+      expect(savedMessages[1].parentId, savedMessages[0].id);
+      expect(savedMessages[2].content, 'A lantern flickers.');
+      expect(savedMessages[2].parentId, savedMessages[0].id);
+      verify(
+        () => repository.updateChat(
+          any(
+            that: isA<Chat>().having(
+              (chat) => chat.title,
+              'title',
+              'ST Harbor',
+            ),
+          ),
+        ),
+      ).called(1);
+    },
+  );
 }

@@ -3,9 +3,13 @@
 import 'dart:convert';
 import 'dart:html' as html;
 
-Future<void> saveFileContent(String content, String fileName) async {
+Future<void> saveFileContent(
+  String content,
+  String fileName, {
+  String? mimeType,
+}) async {
   final bytes = utf8.encode(content);
-  final blob = html.Blob([bytes], 'application/json');
+  final blob = html.Blob([bytes], mimeType ?? 'application/json');
   final url = html.Url.createObjectUrlFromBlob(blob);
   html.AnchorElement(href: url)
     ..setAttribute("download", fileName)

@@ -34,7 +34,7 @@ Future<void> _importChatSession(BuildContext context) async {
   try {
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['json'],
+      allowedExtensions: ['json', 'jsonl'],
     );
     if (result == null || result.files.isEmpty) return;
 

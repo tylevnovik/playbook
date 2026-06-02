@@ -71,3 +71,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add export action on chat pages and import action on the chat home.
 - [x] Add focused import/export tests and run verification.
 - [x] Commit this chat-session data batch before continuing the roadmap.
+
+## Batch 9: SillyTavern Chat JSONL Compatibility
+
+- [x] Add SillyTavern-compatible chat JSONL export with metadata header, speaker names, timestamps, and swipe data.
+- [x] Add SillyTavern-compatible chat JSONL import that creates a readable Playbook chat and preserves speaker names.
+- [x] Add UI affordances for JSONL export and JSON/JSONL import detection.
+- [x] Add focused JSONL import/export tests and run verification.
+- [ ] Commit this SillyTavern chat compatibility batch before continuing the roadmap.
