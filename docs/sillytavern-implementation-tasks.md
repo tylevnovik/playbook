@@ -47,3 +47,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Expose sampler controls in provider settings with localized labels.
 - [x] Add payload tests for sampler parameter emission.
 - [x] Run verification and commit this provider batch before continuing the roadmap.
+
+## Batch 6: Chat Branch Candidate UX
+
+- [x] Make branch counters open the candidate picker/compare dialog directly.
+- [x] Add a direct generate-alternate control on assistant and DM messages.
+- [x] Add localized labels/tooltips for candidate picker and alternate generation.
+- [x] Run analyze and UI build verification for this chat UX batch.
+- [ ] Commit this branch UX batch before continuing the roadmap.

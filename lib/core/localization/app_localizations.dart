@@ -334,6 +334,8 @@ class AppLocalizations {
       'continueFromHere': '从这里继续',
       'regenerateReply': '重生成回复',
       'compareBranches': '比较分支',
+      'openBranchPicker': '打开候选列表',
+      'generateAlternateReply': '生成候选回复',
       'suggestMemory': '提取记忆建议',
       'deleteFollowingBranches': '删除后续分支',
       'confirmDeleteMessage': '删除这条消息会同时删除它后续分支上的回复，是否继续？',
@@ -697,6 +699,8 @@ class AppLocalizations {
       'continueFromHere': 'Continue from here',
       'regenerateReply': 'Regenerate reply',
       'compareBranches': 'Compare branches',
+      'openBranchPicker': 'Open candidate picker',
+      'generateAlternateReply': 'Generate alternate reply',
       'suggestMemory': 'Suggest memory',
       'deleteFollowingBranches': 'Delete following branches',
       'confirmDeleteMessage':

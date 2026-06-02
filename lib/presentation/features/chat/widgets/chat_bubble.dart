@@ -198,27 +198,7 @@ class _ChatBubbleState extends State<ChatBubble> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (widget.branchCount > 1) ...[
-                    IconButton(
-                      constraints: const BoxConstraints(),
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(Icons.chevron_left, size: 14),
-                      onPressed: widget.currentBranchIndex > 0
-                          ? widget.onPreviousBranch
-                          : null,
-                    ),
-                    Text(
-                      '${widget.currentBranchIndex + 1}/${widget.branchCount}',
-                      style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
-                    ),
-                    IconButton(
-                      constraints: const BoxConstraints(),
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(Icons.chevron_right, size: 14),
-                      onPressed:
-                          widget.currentBranchIndex < widget.branchCount - 1
-                          ? widget.onNextBranch
-                          : null,
-                    ),
+                    _buildBranchControls(theme, iconSize: 14, fontSize: 10),
                     const SizedBox(width: 8),
                   ],
                   Text(
@@ -264,6 +244,8 @@ class _ChatBubbleState extends State<ChatBubble> {
                       });
                     },
                   ),
+                  const SizedBox(width: 8),
+                  _buildGenerateAlternateButton(theme, size: 12),
                   const SizedBox(width: 8),
                   _buildMoreActions(theme),
                   const SizedBox(width: 8),
@@ -405,30 +387,7 @@ class _ChatBubbleState extends State<ChatBubble> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (widget.branchCount > 1) ...[
-                        IconButton(
-                          constraints: const BoxConstraints(),
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(Icons.chevron_left, size: 16),
-                          onPressed: widget.currentBranchIndex > 0
-                              ? widget.onPreviousBranch
-                              : null,
-                        ),
-                        Text(
-                          '${widget.currentBranchIndex + 1}/${widget.branchCount}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        IconButton(
-                          constraints: const BoxConstraints(),
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(Icons.chevron_right, size: 16),
-                          onPressed:
-                              widget.currentBranchIndex < widget.branchCount - 1
-                              ? widget.onNextBranch
-                              : null,
-                        ),
+                        _buildBranchControls(theme, iconSize: 16, fontSize: 11),
                         const SizedBox(width: 8),
                       ],
                       Text(
@@ -480,6 +439,10 @@ class _ChatBubbleState extends State<ChatBubble> {
                         },
                       ),
                       const SizedBox(width: 8),
+                      if (!isUser) ...[
+                        _buildGenerateAlternateButton(theme, size: 14),
+                        const SizedBox(width: 8),
+                      ],
                       _buildMoreActions(theme),
                       const SizedBox(width: 8),
                       IconButton(
@@ -523,6 +486,78 @@ class _ChatBubbleState extends State<ChatBubble> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildBranchControls(
+    ThemeData theme, {
+    required double iconSize,
+    required double fontSize,
+  }) {
+    final loc = AppLocalizations.of(context)!;
+    final counter = '${widget.currentBranchIndex + 1}/${widget.branchCount}';
+    final counterText = Text(
+      counter,
+      style: theme.textTheme.labelSmall?.copyWith(
+        fontSize: fontSize,
+        color: theme.colorScheme.onSurfaceVariant,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          constraints: const BoxConstraints(),
+          padding: EdgeInsets.zero,
+          icon: Icon(Icons.chevron_left, size: iconSize),
+          onPressed: widget.currentBranchIndex > 0
+              ? widget.onPreviousBranch
+              : null,
+        ),
+        Tooltip(
+          message: loc.get('openBranchPicker'),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: widget.onCompareBranches,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: counterText,
+            ),
+          ),
+        ),
+        IconButton(
+          constraints: const BoxConstraints(),
+          padding: EdgeInsets.zero,
+          icon: Icon(Icons.chevron_right, size: iconSize),
+          onPressed: widget.currentBranchIndex < widget.branchCount - 1
+              ? widget.onNextBranch
+              : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGenerateAlternateButton(
+    ThemeData theme, {
+    required double size,
+  }) {
+    final onRegenerateReply = widget.onRegenerateReply;
+    if (widget.message.role != MessageRole.assistant ||
+        onRegenerateReply == null) {
+      return const SizedBox.shrink();
+    }
+    return IconButton(
+      constraints: const BoxConstraints(),
+      padding: EdgeInsets.zero,
+      icon: Icon(
+        Icons.add_comment_outlined,
+        size: size,
+        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+      ),
+      tooltip: AppLocalizations.of(context)!.get('generateAlternateReply'),
+      onPressed: onRegenerateReply,
     );
   }
 
