@@ -159,4 +159,54 @@ void main() {
       );
     },
   );
+
+  test('settings snapshot exports and restores preferences only', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(AppConstants.keyThemeMode, 'dark');
+    await prefs.setString(
+      AppConstants.keyQuickReplies,
+      jsonEncode([
+        {
+          'id': 'quick1',
+          'title': 'Beat',
+          'content': 'Continue.',
+          'is_built_in': false,
+        },
+      ]),
+    );
+    await prefs.setString(
+      AppConstants.keyMediaAssets,
+      jsonEncode([
+        {
+          'id': 'asset1',
+          'type': 'background',
+          'title': 'Harbor',
+          'data_uri': 'data:image/png;base64,abc',
+          'mime_type': 'image/png',
+          'created_at': DateTime(2026, 6, 2).toIso8601String(),
+        },
+      ]),
+    );
+
+    final snapshotJson = await exportService.exportSettingsSnapshot();
+    final snapshot = jsonDecode(snapshotJson) as Map<String, dynamic>;
+
+    expect(snapshot['type'], 'playbook_settings_snapshot');
+    expect(snapshot['preferences'][AppConstants.keyThemeMode], 'dark');
+    expect(
+      snapshot['preferences'][AppConstants.keyQuickReplies],
+      contains('Beat'),
+    );
+    expect(
+      snapshot['preferences'][AppConstants.keyMediaAssets],
+      contains('Harbor'),
+    );
+
+    await prefs.clear();
+    await exportService.importSettingsSnapshot(snapshotJson);
+
+    expect(prefs.getString(AppConstants.keyThemeMode), 'dark');
+    expect(prefs.getString(AppConstants.keyQuickReplies), contains('Beat'));
+    expect(prefs.getString(AppConstants.keyMediaAssets), contains('Harbor'));
+  });
 }

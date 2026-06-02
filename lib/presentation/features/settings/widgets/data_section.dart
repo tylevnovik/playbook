@@ -8,6 +8,8 @@ class DataSection extends StatelessWidget {
   final VoidCallback onClearAllData;
   final VoidCallback onExportData;
   final VoidCallback onImportData;
+  final VoidCallback onExportSettingsSnapshot;
+  final VoidCallback onImportSettingsSnapshot;
 
   const DataSection({
     super.key,
@@ -16,6 +18,8 @@ class DataSection extends StatelessWidget {
     required this.onClearAllData,
     required this.onExportData,
     required this.onImportData,
+    required this.onExportSettingsSnapshot,
+    required this.onImportSettingsSnapshot,
   });
 
   @override
@@ -89,6 +93,26 @@ class DataSection extends StatelessWidget {
                     icon: const Icon(Icons.upload),
                     label: Text(loc.get('importBackup')),
                     onPressed: onImportData,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.tune_outlined),
+                    label: Text(loc.get('exportSettingsSnapshot')),
+                    onPressed: onExportSettingsSnapshot,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.settings_backup_restore_outlined),
+                    label: Text(loc.get('importSettingsSnapshot')),
+                    onPressed: onImportSettingsSnapshot,
                   ),
                 ),
               ],

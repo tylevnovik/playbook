@@ -109,3 +109,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add settings UI for importing, previewing, categorizing, and deleting media assets.
 - [x] Add focused media asset persistence tests and run verification.
 - [x] Commit this media asset batch before continuing the roadmap.
+
+## Batch 14: Settings Snapshots and Backup Coverage
+
+- [x] Include prompt presets, quick replies, media assets, personas, and provider profiles in backup preference coverage.
+- [x] Add settings snapshot export/import that only touches local preferences.
+- [x] Add settings page actions for exporting and importing settings snapshots.
+- [x] Add focused snapshot tests and run verification.
+- [ ] Commit this settings snapshot batch before continuing the roadmap.

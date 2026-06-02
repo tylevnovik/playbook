@@ -153,6 +153,66 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  void _exportSettingsSnapshot(BuildContext context) async {
+    final loc = AppLocalizations.of(context)!;
+    try {
+      final exportService = getIt<ExportService>();
+      final json = await exportService.exportSettingsSnapshot();
+      final fileName =
+          'playbook_settings_${DateTime.now().millisecondsSinceEpoch}.json';
+      await saveFileContent(json, fileName);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.get('exportSettingsSnapshotSuccess'))),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${loc.get('exportSettingsSnapshotFailed')}: $e'),
+          ),
+        );
+      }
+    }
+  }
+
+  void _importSettingsSnapshot(BuildContext context) async {
+    final loc = AppLocalizations.of(context)!;
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.first;
+      final content = file.bytes != null
+          ? utf8.decode(file.bytes!)
+          : file.path != null
+          ? await File(file.path!).readAsString()
+          : throw Exception(loc.get('fileReadFailed'));
+
+      final exportService = getIt<ExportService>();
+      await exportService.importSettingsSnapshot(content);
+
+      if (context.mounted) {
+        context.read<SettingsBloc>().add(LoadSettings());
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.get('importSettingsSnapshotSuccess'))),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${loc.get('importSettingsSnapshotFailed')}: $e'),
+          ),
+        );
+      }
+    }
+  }
+
   void _exportPromptPreset(BuildContext context, PromptPreset preset) async {
     final loc = AppLocalizations.of(context)!;
     try {
@@ -392,6 +452,8 @@ class SettingsPage extends StatelessWidget {
           onClearAllData: () => _clearDatabase(context),
           onExportData: () => _exportDatabase(context),
           onImportData: () => _importDatabase(context),
+          onExportSettingsSnapshot: () => _exportSettingsSnapshot(context),
+          onImportSettingsSnapshot: () => _importSettingsSnapshot(context),
         ),
       ],
     );

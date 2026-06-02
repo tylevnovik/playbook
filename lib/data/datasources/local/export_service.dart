@@ -59,6 +59,8 @@ class ExportService {
     AppConstants.keyDefaultProviderProfileId,
     AppConstants.keyPromptPresets,
     AppConstants.keyDefaultPromptPresetId,
+    AppConstants.keyQuickReplies,
+    AppConstants.keyMediaAssets,
     AppConstants.keyOpenaiApiKey,
     AppConstants.keyOpenaiBaseUrl,
     AppConstants.keyOpenaiModel,
@@ -96,6 +98,17 @@ class ExportService {
     };
 
     return const JsonEncoder.withIndent('  ').convert(backup);
+  }
+
+  Future<String> exportSettingsSnapshot() async {
+    final snapshot = {
+      'type': 'playbook_settings_snapshot',
+      'version': 1,
+      'exported_at': DateTime.now().toIso8601String(),
+      'preferences': await _exportPreferences(),
+    };
+
+    return const JsonEncoder.withIndent('  ').convert(snapshot);
   }
 
   Future<void> importBackup(String jsonContent) async {
@@ -138,6 +151,27 @@ class ExportService {
     if (preferences is Map) {
       await _importPreferences(Map<String, dynamic>.from(preferences));
     }
+  }
+
+  Future<void> importSettingsSnapshot(String jsonContent) async {
+    final decoded = jsonDecode(jsonContent);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Invalid settings snapshot format: root must be an object',
+      );
+    }
+    if (decoded['type'] != 'playbook_settings_snapshot') {
+      throw const FormatException(
+        'Invalid settings snapshot format: unsupported type',
+      );
+    }
+    final preferences = decoded['preferences'];
+    if (preferences is! Map) {
+      throw const FormatException(
+        'Invalid settings snapshot format: missing preferences',
+      );
+    }
+    await _importPreferences(Map<String, dynamic>.from(preferences));
   }
 
   Future<void> clearAllData() async {
