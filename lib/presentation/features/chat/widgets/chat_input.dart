@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:collection/collection.dart';
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/utils/media_asset_attachment.dart';
 import '../../../../core/utils/quick_reply_variable_expander.dart';
 import '../../../../core/utils/slash_command_parser.dart';
 import '../../../../domain/entities/character.dart';
+import '../../../../domain/entities/media_asset.dart';
 import '../../../../domain/entities/message.dart';
 import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/quick_reply.dart';
@@ -20,6 +22,7 @@ class ChatInput extends StatefulWidget {
   final List<Character> allAvailableCharacters;
   final List<UserPersona> personas;
   final List<QuickReply> quickReplies;
+  final List<MediaAsset> mediaAssets;
   final String defaultPersonaId;
   final String username;
 
@@ -31,6 +34,7 @@ class ChatInput extends StatefulWidget {
     this.allAvailableCharacters = const [],
     this.personas = const [],
     this.quickReplies = const [],
+    this.mediaAssets = const [],
     this.defaultPersonaId = UserPersona.defaultPersonaId,
     this.username = 'User',
   });
@@ -87,6 +91,26 @@ class _ChatInputState extends State<ChatInput> {
           ),
         );
       });
+    }
+  }
+
+  void _addGalleryAsset(BuildContext context, MediaAsset asset) {
+    try {
+      final attachment = mediaAssetToMessageAttachment(asset);
+      final bytes = base64Decode(attachment.path);
+      setState(() {
+        _selectedAttachments.add(
+          _PendingAttachment(bytes: bytes, mimeType: attachment.mimeType),
+        );
+      });
+    } catch (_) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.get('addGalleryAssetFailed'),
+          ),
+        ),
+      );
     }
   }
 
@@ -449,6 +473,139 @@ class _ChatInputState extends State<ChatInput> {
     );
   }
 
+  void _showGalleryAssetPicker(
+    BuildContext context,
+    List<MediaAsset> galleryAssets,
+  ) {
+    final theme = Theme.of(context);
+    final loc = AppLocalizations.of(context)!;
+    final parentContext = context;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      builder: (sheetContext) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.55,
+          minChildSize: 0.35,
+          maxChildSize: 0.9,
+          builder: (context, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.4,
+                      ),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        loc.get('galleryAssets'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: GridView.builder(
+                      controller: scrollController,
+                      padding: const EdgeInsets.all(16),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 150,
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            childAspectRatio: 0.9,
+                          ),
+                      itemCount: galleryAssets.length,
+                      itemBuilder: (context, index) {
+                        final asset = galleryAssets[index];
+                        ImageProvider<Object>? provider;
+                        try {
+                          provider = adaptiveImageProvider(asset.dataUri);
+                        } catch (_) {
+                          provider = null;
+                        }
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            _addGalleryAsset(parentContext, asset);
+                          },
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (provider != null)
+                                  Image(image: provider, fit: BoxFit.cover)
+                                else
+                                  ColoredBox(
+                                    color: theme
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    child: Icon(
+                                      Icons.image_not_supported_outlined,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: Text(
+                                        asset.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _insertQuickReply(QuickReply reply) {
     final expanded = QuickReplyVariableExpander.expand(
       reply.content,
@@ -587,6 +744,9 @@ class _ChatInputState extends State<ChatInput> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final loc = AppLocalizations.of(context)!;
+    final galleryAssets = widget.mediaAssets
+        .where((asset) => asset.type == MediaAssetType.gallery)
+        .toList();
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -672,6 +832,13 @@ class _ChatInputState extends State<ChatInput> {
                 icon: const Icon(Icons.add_photo_alternate_outlined),
                 tooltip: loc.get('attachImage'),
                 onPressed: widget.isSending ? null : _pickImage,
+              ),
+              IconButton(
+                icon: const Icon(Icons.photo_library_outlined),
+                tooltip: loc.get('insertGalleryAsset'),
+                onPressed: widget.isSending || galleryAssets.isEmpty
+                    ? null
+                    : () => _showGalleryAssetPicker(context, galleryAssets),
               ),
               Expanded(
                 child: TextField(

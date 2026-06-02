@@ -555,6 +555,7 @@ class _ChatPageState extends State<ChatPage> {
               allAvailableCharacters: state.allAvailableCharacters,
               personas: state.personas,
               quickReplies: state.quickReplies,
+              mediaAssets: state.mediaAssets,
               defaultPersonaId: state.defaultPersonaId,
               username: state.username,
               onSend: (text, attachments, senderId) {
