@@ -101,4 +101,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Store estimated token usage on user and assistant messages created by generation flows.
 - [x] Show compact token usage metadata on chat bubbles.
 - [x] Add focused token usage tests and run verification.
-- [ ] Commit this token usage batch before continuing the roadmap.
+- [x] Commit this token usage batch before continuing the roadmap.
