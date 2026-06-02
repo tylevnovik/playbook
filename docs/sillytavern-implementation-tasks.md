@@ -184,3 +184,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add focused usecase and DAO tests for scan depth behavior.
 - [x] Run focused tests, analyze, full tests, and debug builds for this batch.
 - [x] Commit this world-book scan depth batch before continuing the roadmap.
+
+## Batch 23: World Book Sticky Retention
+
+- [x] Respect per-entry sticky metadata when retaining matched world-book entries.
+- [x] Preserve the existing four-turn retention default for entries without sticky metadata.
+- [x] Add focused prompt tests for sticky=0 expiration behavior.
+- [x] Run focused tests, analyze, full tests, and debug builds for this batch.
+- [x] Commit this world-book sticky batch before continuing the roadmap.
