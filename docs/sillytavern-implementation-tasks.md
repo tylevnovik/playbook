@@ -94,4 +94,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add settings UI for creating, editing, duplicating, and deleting quick replies.
 - [x] Add a chat input quick-reply picker with variable expansion.
 - [x] Add focused quick-reply tests and run verification.
-- [ ] Commit this quick reply batch before continuing the roadmap.
+- [x] Commit this quick reply batch before continuing the roadmap.
