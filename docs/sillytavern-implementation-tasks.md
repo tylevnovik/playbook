@@ -70,4 +70,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add chat-session import that creates a new chat and remaps message parent ids.
 - [x] Add export action on chat pages and import action on the chat home.
 - [x] Add focused import/export tests and run verification.
-- [ ] Commit this chat-session data batch before continuing the roadmap.
+- [x] Commit this chat-session data batch before continuing the roadmap.
