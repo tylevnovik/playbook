@@ -38,4 +38,4 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add controls for constant/selective, case-sensitive, whole-word, probability, depth, delay, cooldown, and sticky metadata.
 - [x] Preserve imported raw SillyTavern metadata while saving user-edited trigger fields.
 - [x] Add localized labels and a compact advanced trigger summary on entry cards.
-- [ ] Run UI/data verification and commit this UI batch before continuing the roadmap.
+- [x] Run UI/data verification and commit this UI batch before continuing the roadmap.
