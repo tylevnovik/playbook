@@ -17,6 +17,7 @@ class BuildPrompt {
   final WorldBookRepository worldBookRepository;
   final StoryStateRepository storyStateRepository;
   final Map<String, Map<String, _LockedWorldBookEntry>> _worldBookLocks = {};
+  final Map<String, Map<String, int>> _worldBookCooldowns = {};
   int _nextWorldBookLockOrder = 0;
 
   BuildPrompt({
@@ -332,8 +333,26 @@ class BuildPrompt {
       cacheKey,
       () => <String, _LockedWorldBookEntry>{},
     );
+    final cooldowns = _worldBookCooldowns.putIfAbsent(
+      cacheKey,
+      () => <String, int>{},
+    );
 
-    locks.removeWhere((_, lock) => lock.expiresAtMessageCount < messageCount);
+    cooldowns.removeWhere((_, cooldownUntil) => cooldownUntil < messageCount);
+    final expiredLocks = locks.entries
+        .where((entry) => entry.value.expiresAtMessageCount < messageCount)
+        .toList();
+    for (final expired in expiredLocks) {
+      final cooldownTurns = _readWorldBookIntMetadata(
+        expired.value.entry.metadata,
+        const ['cooldown'],
+        fallback: 0,
+      ).clamp(0, 200);
+      if (cooldownTurns > 0) {
+        cooldowns[expired.key] = messageCount + cooldownTurns - 1;
+      }
+      locks.remove(expired.key);
+    }
 
     final uniqueMatches = <String, WorldBookEntry>{};
     for (final entry in matchedEntries) {
@@ -351,23 +370,43 @@ class BuildPrompt {
       });
 
     for (final entry in sortedNewMatches) {
+      final cooldownUntil = cooldowns[entry.id];
+      if (cooldownUntil != null && cooldownUntil >= messageCount) {
+        continue;
+      }
       final existing = locks[entry.id];
+      final delayTurns = _readWorldBookIntMetadata(entry.metadata, const [
+        'delay',
+      ], fallback: 0).clamp(0, 200);
       final stickyTurns = _readWorldBookIntMetadata(entry.metadata, const [
         'sticky',
       ], fallback: 4).clamp(0, 200);
+      final activeAtMessageCount =
+          existing?.activeAtMessageCount ?? messageCount + delayTurns;
+      final existingIsPending =
+          existing != null && existing.activeAtMessageCount > messageCount;
+      final expiresFromActivation = existing == null || existingIsPending;
       locks[entry.id] = _LockedWorldBookEntry(
         entry: entry,
         order: existing?.order ?? _nextWorldBookLockOrder++,
-        expiresAtMessageCount: messageCount + stickyTurns,
+        activeAtMessageCount: activeAtMessageCount,
+        expiresAtMessageCount: expiresFromActivation
+            ? activeAtMessageCount + stickyTurns
+            : messageCount + stickyTurns,
       );
     }
 
-    final stableEntries = locks.values.toList()
-      ..sort((a, b) {
-        final priorityCompare = b.entry.priority.compareTo(a.entry.priority);
-        if (priorityCompare != 0) return priorityCompare;
-        return a.order.compareTo(b.order);
-      });
+    final stableEntries =
+        locks.values
+            .where((lock) => lock.activeAtMessageCount <= messageCount)
+            .toList()
+          ..sort((a, b) {
+            final priorityCompare = b.entry.priority.compareTo(
+              a.entry.priority,
+            );
+            if (priorityCompare != 0) return priorityCompare;
+            return a.order.compareTo(b.order);
+          });
 
     final selectedEntries = <WorldBookEntry>[];
     var worldContextTokens = 0;
@@ -626,11 +665,13 @@ class BuildPrompt {
 class _LockedWorldBookEntry {
   final WorldBookEntry entry;
   final int order;
+  final int activeAtMessageCount;
   final int expiresAtMessageCount;
 
   const _LockedWorldBookEntry({
     required this.entry,
     required this.order,
+    required this.activeAtMessageCount,
     required this.expiresAtMessageCount,
   });
 }

@@ -763,6 +763,230 @@ void main() {
   });
 
   test(
+    'buildPrompt activates delayed world book entries on later turns',
+    () async {
+      final activeCharacter = Character(
+        id: 'char1',
+        name: 'Archivist',
+        avatarPath: '',
+        description: 'Knows the city records.',
+        greeting: 'The records are open.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+
+      final worldBookEntry = WorldBookEntry(
+        id: 'entry-delay',
+        worldBookId: 'wb1',
+        name: 'Delayed Harbor',
+        keywords: const ['harbor'],
+        content: 'The delayed harbor clue arrives one turn later.',
+        metadata: const {'delay': 1, 'sticky': 0},
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      var matchCallCount = 0;
+      when(
+        () => mockWorldBookRepository.matchEntries(
+          'wb1',
+          any(),
+          scanChunks: any<List<String>>(named: 'scanChunks'),
+        ),
+      ).thenAnswer((_) async {
+        matchCallCount += 1;
+        return matchCallCount == 1
+            ? Right([worldBookEntry])
+            : const Right(<WorldBookEntry>[]);
+      });
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      final firstMessage = Message(
+        id: 'msg1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'What is happening near the harbor?',
+        createdAt: DateTime.now(),
+      );
+
+      final firstResult = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: activeCharacter,
+        allCharacters: [activeCharacter],
+        worldBookIds: const ['wb1'],
+        messages: [firstMessage],
+        config: config,
+      );
+      firstResult.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        expect(
+          promptMessages.any((message) => message.id == 'world_context'),
+          isFalse,
+        );
+      });
+
+      final secondResult = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: activeCharacter,
+        allCharacters: [activeCharacter],
+        worldBookIds: const ['wb1'],
+        messages: [
+          firstMessage,
+          Message(
+            id: 'msg2',
+            chatId: 'chat1',
+            role: MessageRole.user,
+            content: 'What should we do next?',
+            createdAt: DateTime.now(),
+          ),
+        ],
+        config: config,
+      );
+      secondResult.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final worldContext = promptMessages.firstWhere(
+          (message) => message.id == 'world_context',
+        );
+        expect(worldContext.content, contains('one turn later'));
+      });
+    },
+  );
+
+  test('buildPrompt respects world book cooldown metadata', () async {
+    final activeCharacter = Character(
+      id: 'char1',
+      name: 'Archivist',
+      avatarPath: '',
+      description: 'Knows the city records.',
+      greeting: 'The records are open.',
+      tags: const [],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+
+    const config = LlmConfig(
+      providerType: LlmProviderType.openai,
+      apiKey: 'api-key',
+      baseUrl: 'base-url',
+      model: 'model',
+      contextWindow: 4000,
+      maxTokens: 1000,
+      temperature: 0.7,
+    );
+
+    final worldBookEntry = WorldBookEntry(
+      id: 'entry-cooldown',
+      worldBookId: 'wb1',
+      name: 'Cooldown Harbor',
+      keywords: const ['harbor'],
+      content: 'The cooldown harbor clue should pause before repeating.',
+      metadata: const {'sticky': 0, 'cooldown': 2},
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+
+    when(
+      () => mockWorldBookRepository.matchEntries(
+        'wb1',
+        any(),
+        scanChunks: any<List<String>>(named: 'scanChunks'),
+      ),
+    ).thenAnswer((_) async => Right([worldBookEntry]));
+    when(
+      () => mockStoryStateRepository.getActiveStoryStates(any()),
+    ).thenAnswer((_) async => const Right([]));
+
+    List<Message> messages(int count) {
+      return List.generate(
+        count,
+        (index) => Message(
+          id: 'msg$index',
+          chatId: 'chat1',
+          role: MessageRole.user,
+          content: 'harbor turn $index',
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+
+    final firstResult = await buildPrompt(
+      chatId: 'chat1',
+      activeCharacter: activeCharacter,
+      allCharacters: [activeCharacter],
+      worldBookIds: const ['wb1'],
+      messages: messages(1),
+      config: config,
+    );
+    firstResult.fold((failure) => fail('Should not return failure'), (
+      promptMessages,
+    ) {
+      expect(
+        promptMessages.any(
+          (message) =>
+              message.id == 'world_context' &&
+              message.content.contains('pause before repeating'),
+        ),
+        isTrue,
+      );
+    });
+
+    for (final count in [2, 3]) {
+      final coolingResult = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: activeCharacter,
+        allCharacters: [activeCharacter],
+        worldBookIds: const ['wb1'],
+        messages: messages(count),
+        config: config,
+      );
+      coolingResult.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        expect(
+          promptMessages.any((message) => message.id == 'world_context'),
+          isFalse,
+        );
+      });
+    }
+
+    final resumedResult = await buildPrompt(
+      chatId: 'chat1',
+      activeCharacter: activeCharacter,
+      allCharacters: [activeCharacter],
+      worldBookIds: const ['wb1'],
+      messages: messages(4),
+      config: config,
+    );
+    resumedResult.fold((failure) => fail('Should not return failure'), (
+      promptMessages,
+    ) {
+      expect(
+        promptMessages.any(
+          (message) =>
+              message.id == 'world_context' &&
+              message.content.contains('pause before repeating'),
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  test(
     'buildPrompt recursively recalls world book entries from matched content',
     () async {
       final activeCharacter = Character(
