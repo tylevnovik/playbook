@@ -236,3 +236,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Expose chat stats and auto-backup export actions in the chat UI.
 - [x] Add focused stats/backup tests and run verification.
 - [x] Commit this chat stats/auto-backup batch before continuing the roadmap.
+
+## Batch 29: Character Sprite Application
+
+- [x] Persist per-chat character sprite selections in visual settings.
+- [x] Load valid sprite selections into chat session state.
+- [x] Add a session drawer sprite selector for active chat characters.
+- [x] Render selected character sprites on assistant chat messages.
+- [x] Add focused persistence tests and run verification.
+- [x] Commit this character sprite batch before continuing the roadmap.
