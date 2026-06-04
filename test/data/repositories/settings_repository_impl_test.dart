@@ -9,6 +9,7 @@ import 'package:playbook/domain/entities/media_asset.dart';
 import 'package:playbook/domain/entities/model_catalog.dart';
 import 'package:playbook/domain/entities/persona.dart';
 import 'package:playbook/domain/entities/quick_reply.dart';
+import 'package:playbook/domain/entities/sampler_preset.dart';
 
 void main() {
   late SharedPreferences prefs;
@@ -188,6 +189,7 @@ void main() {
       model: 'openai/gpt-4.1',
       contextWindow: 1048576,
       maxTokens: 2048,
+      temperature: 0.82,
       topP: 0.9,
       minP: 0.05,
       frequencyPenalty: 0.2,
@@ -210,12 +212,14 @@ void main() {
     );
 
     expect(restored.minP, 0.05);
+    expect(restored.temperature, 0.82);
     expect(restored.repetitionPenalty, 1.12);
     expect(restored.logitBias, {'123': -5.0, '456': 2.0});
     expect(restored.logprobs, isTrue);
     expect(restored.topLogprobs, 5);
     expect(restored.reasoningEffort, 'medium');
     expect(restored.toConfig().minP, 0.05);
+    expect(restored.toConfig().temperature, 0.82);
     expect(restored.toConfig().repetitionPenalty, 1.12);
     expect(restored.toConfig().logitBias, {'123': -5.0, '456': 2.0});
     expect(restored.toConfig().logprobs, isTrue);
@@ -230,6 +234,46 @@ void main() {
       contains('reasoning_effort'),
     );
   });
+
+  test(
+    'sampler presets include built-ins and preserve custom controls',
+    () async {
+      const customPreset = SamplerPreset(
+        id: 'sampler_misty',
+        name: 'Misty',
+        temperature: 0.88,
+        topP: 0.93,
+        topK: 40,
+        minP: 0.05,
+        repetitionPenalty: 1.08,
+        seed: 123,
+        logitBias: {'42': -2.0},
+        logprobs: true,
+        topLogprobs: 4,
+        reasoningEffort: 'low',
+      );
+
+      await repository.saveSamplerPresets(const [customPreset]);
+
+      final presets = (await repository.getSamplerPresets()).getOrElse(
+        () => const [],
+      );
+      final restored = presets.firstWhere((item) => item.id == customPreset.id);
+
+      expect(restored.temperature, 0.88);
+      expect(restored.topK, 40);
+      expect(restored.logitBias, {'42': -2.0});
+      expect(restored.reasoningEffort, 'low');
+      expect(
+        presets.any((item) => item.id == SamplerPreset.focusedPresetId),
+        isTrue,
+      );
+      expect(
+        prefs.getString(AppConstants.keySamplerPresets),
+        contains('sampler_misty'),
+      );
+    },
+  );
 
   test('model catalog snapshots persist by provider profile', () async {
     final snapshot = ModelCatalogSnapshot(

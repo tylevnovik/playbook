@@ -57,6 +57,7 @@ class ExportService {
     AppConstants.keyDefaultProvider,
     AppConstants.keyProviderProfiles,
     AppConstants.keyDefaultProviderProfileId,
+    AppConstants.keySamplerPresets,
     AppConstants.keyPromptPresets,
     AppConstants.keyDefaultPromptPresetId,
     AppConstants.keyQuickReplies,

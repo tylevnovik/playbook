@@ -133,6 +133,7 @@ class LlmProviderProfile extends Equatable {
   final int contextWindow;
   final int maxTokens;
   final bool isBuiltIn;
+  final double? temperature;
   final double? topP;
   final int? topK;
   final double? minP;
@@ -155,6 +156,7 @@ class LlmProviderProfile extends Equatable {
     required this.contextWindow,
     required this.maxTokens,
     this.isBuiltIn = false,
+    this.temperature,
     this.topP,
     this.topK,
     this.minP,
@@ -178,6 +180,7 @@ class LlmProviderProfile extends Equatable {
       model: model,
       contextWindow: contextWindow,
       maxTokens: maxTokens,
+      temperature: temperature ?? 0.7,
       topP: topP,
       topK: topK,
       minP: minP,
@@ -202,6 +205,7 @@ class LlmProviderProfile extends Equatable {
     int? contextWindow,
     int? maxTokens,
     bool? isBuiltIn,
+    double? temperature,
     double? topP,
     int? topK,
     double? minP,
@@ -224,6 +228,7 @@ class LlmProviderProfile extends Equatable {
       contextWindow: contextWindow ?? this.contextWindow,
       maxTokens: maxTokens ?? this.maxTokens,
       isBuiltIn: isBuiltIn ?? this.isBuiltIn,
+      temperature: temperature ?? this.temperature,
       topP: topP ?? this.topP,
       topK: topK ?? this.topK,
       minP: minP ?? this.minP,
@@ -249,6 +254,7 @@ class LlmProviderProfile extends Equatable {
       'context_window': contextWindow,
       'max_tokens': maxTokens,
       'is_built_in': isBuiltIn,
+      'temperature': temperature,
       'top_p': topP,
       'top_k': topK,
       'min_p': minP,
@@ -280,6 +286,7 @@ class LlmProviderProfile extends Equatable {
       contextWindow: json['context_window'] as int? ?? 8000,
       maxTokens: json['max_tokens'] as int? ?? 1000,
       isBuiltIn: json['is_built_in'] as bool? ?? false,
+      temperature: _readDouble(json['temperature']),
       topP: _readDouble(json['top_p']),
       topK: _readInt(json['top_k']),
       minP: _readDouble(json['min_p']),
@@ -305,6 +312,7 @@ class LlmProviderProfile extends Equatable {
     contextWindow,
     maxTokens,
     isBuiltIn,
+    temperature,
     topP,
     topK,
     minP,

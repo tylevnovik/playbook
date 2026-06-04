@@ -354,6 +354,7 @@ class SettingsPage extends StatelessWidget {
         ApiConfigSection(
           providerProfiles: state.providerProfiles,
           defaultProviderProfileId: state.defaultProviderProfileId,
+          samplerPresets: state.samplerPresets,
           diagnostics: state.diagnostics,
           modelCatalogSnapshots: state.modelCatalogSnapshots,
           onSaveProvider: (profile) {
@@ -367,6 +368,12 @@ class SettingsPage extends StatelessWidget {
           },
           onSetDefaultProvider: (id) {
             bloc.add(SetDefaultProviderProfile(id));
+          },
+          onAddSamplerPreset: (preset) {
+            bloc.add(AddSamplerPreset(preset));
+          },
+          onDeleteSamplerPreset: (id) {
+            bloc.add(DeleteSamplerPreset(id));
           },
           onTestProvider: (profile) {
             bloc.add(TestProviderConnection(profile));

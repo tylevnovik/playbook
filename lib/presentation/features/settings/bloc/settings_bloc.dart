@@ -10,6 +10,7 @@ import '../../../../domain/entities/model_catalog.dart';
 import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/prompt_preset.dart';
 import '../../../../domain/entities/quick_reply.dart';
+import '../../../../domain/entities/sampler_preset.dart';
 import '../../../../domain/repositories/settings_repository.dart';
 
 abstract class SettingsEvent extends Equatable {
@@ -60,6 +61,33 @@ class SetDefaultProviderProfile extends SettingsEvent {
   final String id;
 
   SetDefaultProviderProfile(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class SaveSamplerPreset extends SettingsEvent {
+  final SamplerPreset preset;
+
+  SaveSamplerPreset(this.preset);
+
+  @override
+  List<Object?> get props => [preset];
+}
+
+class AddSamplerPreset extends SettingsEvent {
+  final SamplerPreset preset;
+
+  AddSamplerPreset(this.preset);
+
+  @override
+  List<Object?> get props => [preset];
+}
+
+class DeleteSamplerPreset extends SettingsEvent {
+  final String id;
+
+  DeleteSamplerPreset(this.id);
 
   @override
   List<Object?> get props => [id];
@@ -280,6 +308,7 @@ class SettingsLoaded extends SettingsState {
   final String defaultProviderProfileId;
   final List<UserPersona> personas;
   final String defaultPersonaId;
+  final List<SamplerPreset> samplerPresets;
   final List<PromptPreset> promptPresets;
   final String defaultPromptPresetId;
   final List<QuickReply> quickReplies;
@@ -293,6 +322,7 @@ class SettingsLoaded extends SettingsState {
     required this.defaultProviderProfileId,
     required this.personas,
     required this.defaultPersonaId,
+    required this.samplerPresets,
     required this.promptPresets,
     required this.defaultPromptPresetId,
     required this.quickReplies,
@@ -314,6 +344,7 @@ class SettingsLoaded extends SettingsState {
     String? defaultProviderProfileId,
     List<UserPersona>? personas,
     String? defaultPersonaId,
+    List<SamplerPreset>? samplerPresets,
     List<PromptPreset>? promptPresets,
     String? defaultPromptPresetId,
     List<QuickReply>? quickReplies,
@@ -328,6 +359,7 @@ class SettingsLoaded extends SettingsState {
           defaultProviderProfileId ?? this.defaultProviderProfileId,
       personas: personas ?? this.personas,
       defaultPersonaId: defaultPersonaId ?? this.defaultPersonaId,
+      samplerPresets: samplerPresets ?? this.samplerPresets,
       promptPresets: promptPresets ?? this.promptPresets,
       defaultPromptPresetId:
           defaultPromptPresetId ?? this.defaultPromptPresetId,
@@ -346,6 +378,7 @@ class SettingsLoaded extends SettingsState {
     defaultProviderProfileId,
     personas,
     defaultPersonaId,
+    samplerPresets,
     promptPresets,
     defaultPromptPresetId,
     quickReplies,
@@ -377,6 +410,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<AddProviderProfile>(_onAddProviderProfile);
     on<DeleteProviderProfile>(_onDeleteProviderProfile);
     on<SetDefaultProviderProfile>(_onSetDefaultProviderProfile);
+    on<SaveSamplerPreset>(_onSaveSamplerPreset);
+    on<AddSamplerPreset>(_onAddSamplerPreset);
+    on<DeleteSamplerPreset>(_onDeleteSamplerPreset);
     on<TestProviderConnection>(_onTestConnection);
     on<DiscoverProviderModels>(_onDiscoverModels);
     on<SavePersona>(_onSavePersona);
@@ -409,6 +445,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final defaultIdResult = await _repository.getDefaultProviderProfileId();
     final personasResult = await _repository.getPersonas();
     final defaultPersonaIdResult = await _repository.getDefaultPersonaId();
+    final samplerPresetsResult = await _repository.getSamplerPresets();
     final promptPresetsResult = await _repository.getPromptPresets();
     final defaultPromptPresetIdResult = await _repository
         .getDefaultPromptPresetId();
@@ -422,6 +459,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         defaultIdResult.fold((f) => f, (_) => null) ??
         personasResult.fold((f) => f, (_) => null) ??
         defaultPersonaIdResult.fold((f) => f, (_) => null) ??
+        samplerPresetsResult.fold((f) => f, (_) => null) ??
         promptPresetsResult.fold((f) => f, (_) => null) ??
         defaultPromptPresetIdResult.fold((f) => f, (_) => null) ??
         quickRepliesResult.fold((f) => f, (_) => null) ??
@@ -445,6 +483,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final defaultPersonaId = defaultPersonaIdResult.getOrElse(
       () => UserPersona.defaultPersonaId,
     );
+    final samplerPresets = samplerPresetsResult.getOrElse(
+      SamplerPreset.builtInPresets,
+    );
     final promptPresets = promptPresetsResult.getOrElse(
       PromptPreset.builtInPresets,
     );
@@ -467,6 +508,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         defaultProviderProfileId: defaultId,
         personas: personas,
         defaultPersonaId: defaultPersonaId,
+        samplerPresets: samplerPresets,
         promptPresets: promptPresets,
         defaultPromptPresetId: defaultPromptPresetId,
         quickReplies: quickReplies,
@@ -580,6 +622,57 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final result = await _repository.setDefaultProviderProfileId(event.id);
     result.fold((failure) => emit(SettingsError(failure.message)), (_) {
       emit(current.copyWith(defaultProviderProfileId: event.id));
+    });
+  }
+
+  Future<void> _onSaveSamplerPreset(
+    SaveSamplerPreset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    if (event.preset.isBuiltIn) return;
+
+    final presets = current.samplerPresets.map((preset) {
+      return preset.id == event.preset.id ? event.preset : preset;
+    }).toList();
+    final result = await _repository.saveSamplerPresets(presets);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(samplerPresets: presets));
+    });
+  }
+
+  Future<void> _onAddSamplerPreset(
+    AddSamplerPreset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final presets = [...current.samplerPresets, event.preset];
+    final result = await _repository.saveSamplerPresets(presets);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(samplerPresets: presets));
+    });
+  }
+
+  Future<void> _onDeleteSamplerPreset(
+    DeleteSamplerPreset event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    final target = current.samplerPresets
+        .where((preset) => preset.id == event.id)
+        .firstOrNull;
+    if (target == null || target.isBuiltIn) return;
+
+    final presets = current.samplerPresets
+        .where((preset) => preset.id != event.id)
+        .toList();
+    final result = await _repository.saveSamplerPresets(presets);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(samplerPresets: presets));
     });
   }
 

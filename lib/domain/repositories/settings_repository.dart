@@ -7,6 +7,7 @@ import '../entities/model_catalog.dart';
 import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
 import '../entities/quick_reply.dart';
+import '../entities/sampler_preset.dart';
 
 abstract class SettingsRepository {
   Future<Either<Failure, String?>> getString(String key);
@@ -26,6 +27,8 @@ abstract class SettingsRepository {
   Future<Either<Failure, String>> getDefaultProviderProfileId();
   Future<Either<Failure, void>> setDefaultProviderProfileId(String id);
   Future<Either<Failure, LlmProviderType>> getDefaultProvider();
+  Future<Either<Failure, List<SamplerPreset>>> getSamplerPresets();
+  Future<Either<Failure, void>> saveSamplerPresets(List<SamplerPreset> presets);
   Future<Either<Failure, List<UserPersona>>> getPersonas();
   Future<Either<Failure, void>> savePersonas(List<UserPersona> personas);
   Future<Either<Failure, String>> getDefaultPersonaId();

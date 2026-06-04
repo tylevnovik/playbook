@@ -64,6 +64,7 @@ class AppConstants {
   static const String keyProviderProfiles = 'provider_profiles';
   static const String keyDefaultProviderProfileId =
       'default_provider_profile_id';
+  static const String keySamplerPresets = 'sampler_presets';
   static const String keyPromptPresets = 'prompt_presets';
   static const String keyDefaultPromptPresetId = 'default_prompt_preset_id';
   static const String keyQuickReplies = 'quick_replies';

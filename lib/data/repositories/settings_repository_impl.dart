@@ -10,6 +10,7 @@ import '../../../domain/entities/model_catalog.dart';
 import '../../../domain/entities/persona.dart';
 import '../../../domain/entities/prompt_preset.dart';
 import '../../../domain/entities/quick_reply.dart';
+import '../../../domain/entities/sampler_preset.dart';
 import '../../../domain/repositories/settings_repository.dart';
 
 class SettingsRepositoryImpl implements SettingsRepository {
@@ -196,6 +197,33 @@ class SettingsRepositoryImpl implements SettingsRepository {
         orElse: () => profiles.first,
       );
       return Right(selected.providerType);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<SamplerPreset>>> getSamplerPresets() async {
+    try {
+      return Right(_loadSamplerPresets());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> saveSamplerPresets(
+    List<SamplerPreset> presets,
+  ) async {
+    try {
+      final normalized = presets.isEmpty
+          ? SamplerPreset.builtInPresets()
+          : presets;
+      await _prefs.setString(
+        AppConstants.keySamplerPresets,
+        jsonEncode(normalized.map((preset) => preset.toJson()).toList()),
+      );
+      return const Right(null);
     } catch (e) {
       return Left(DatabaseFailure(e.toString()));
     }
@@ -581,6 +609,26 @@ class SettingsRepositoryImpl implements SettingsRepository {
     if (replies.isEmpty) return builtIns;
 
     final byId = {for (final reply in replies) reply.id: reply};
+    for (final builtIn in builtIns) {
+      byId[builtIn.id] = builtIn;
+    }
+    return byId.values.toList();
+  }
+
+  List<SamplerPreset> _loadSamplerPresets() {
+    final builtIns = SamplerPreset.builtInPresets();
+    final encoded = _prefs.getString(AppConstants.keySamplerPresets);
+    if (encoded == null || encoded.trim().isEmpty) return builtIns;
+
+    final decoded = jsonDecode(encoded);
+    if (decoded is! List) return builtIns;
+    final presets = decoded
+        .whereType<Map>()
+        .map((item) => SamplerPreset.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    if (presets.isEmpty) return builtIns;
+
+    final byId = {for (final preset in presets) preset.id: preset};
     for (final builtIn in builtIns) {
       byId[builtIn.id] = builtIn;
     }

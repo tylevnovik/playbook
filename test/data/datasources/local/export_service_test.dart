@@ -194,6 +194,12 @@ void main() {
       ]),
     );
     await prefs.setString(
+      AppConstants.keySamplerPresets,
+      jsonEncode([
+        {'id': 'sampler_custom', 'name': 'Custom', 'temperature': 0.8},
+      ]),
+    );
+    await prefs.setString(
       AppConstants.keyModelCatalogSnapshots,
       jsonEncode([
         {
@@ -230,6 +236,10 @@ void main() {
       contains('asset1'),
     );
     expect(
+      snapshot['preferences'][AppConstants.keySamplerPresets],
+      contains('sampler_custom'),
+    );
+    expect(
       snapshot['preferences'][AppConstants.keyModelCatalogSnapshots],
       contains('openai/gpt-4.1'),
     );
@@ -243,6 +253,10 @@ void main() {
     expect(
       prefs.getString(AppConstants.keyChatVisualSettings),
       contains('asset1'),
+    );
+    expect(
+      prefs.getString(AppConstants.keySamplerPresets),
+      contains('sampler_custom'),
     );
     expect(
       prefs.getString(AppConstants.keyModelCatalogSnapshots),

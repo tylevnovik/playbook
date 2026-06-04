@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../data/services/api_diagnostics_service.dart';
 import '../../../../domain/entities/llm_config.dart';
 import '../../../../domain/entities/model_catalog.dart';
+import '../../../../domain/entities/sampler_preset.dart';
 import '../bloc/settings_bloc.dart';
 
 class ApiConfigSection extends StatefulWidget {
   final List<LlmProviderProfile> providerProfiles;
   final String defaultProviderProfileId;
+  final List<SamplerPreset> samplerPresets;
   final Map<String, ProviderDiagnostics> diagnostics;
   final Map<String, ModelCatalogSnapshot> modelCatalogSnapshots;
   final Function(LlmProviderProfile) onSaveProvider;
   final Function(LlmProviderProfile) onAddProvider;
   final Function(String) onDeleteProvider;
   final Function(String) onSetDefaultProvider;
+  final Function(SamplerPreset) onAddSamplerPreset;
+  final Function(String) onDeleteSamplerPreset;
   final Function(LlmProviderProfile) onTestProvider;
   final Function(LlmProviderProfile) onDiscoverModels;
 
@@ -23,12 +28,15 @@ class ApiConfigSection extends StatefulWidget {
     super.key,
     required this.providerProfiles,
     required this.defaultProviderProfileId,
+    required this.samplerPresets,
     required this.diagnostics,
     required this.modelCatalogSnapshots,
     required this.onSaveProvider,
     required this.onAddProvider,
     required this.onDeleteProvider,
     required this.onSetDefaultProvider,
+    required this.onAddSamplerPreset,
+    required this.onDeleteSamplerPreset,
     required this.onTestProvider,
     required this.onDiscoverModels,
   });
@@ -130,6 +138,7 @@ class _ApiConfigSectionState extends State<ApiConfigSection> {
               key: ValueKey(editingProfile.id),
               profile: editingProfile,
               isDefault: editingProfile.id == widget.defaultProviderProfileId,
+              samplerPresets: widget.samplerPresets,
               diagnostics:
                   widget.diagnostics[editingProfile.id] ??
                   const ProviderDiagnostics(),
@@ -141,6 +150,8 @@ class _ApiConfigSectionState extends State<ApiConfigSection> {
                   : () => widget.onDeleteProvider(editingProfile.id),
               onSetDefault: () =>
                   widget.onSetDefaultProvider(editingProfile.id),
+              onAddSamplerPreset: widget.onAddSamplerPreset,
+              onDeleteSamplerPreset: widget.onDeleteSamplerPreset,
               onTestProvider: widget.onTestProvider,
               onDiscoverModels: widget.onDiscoverModels,
             ),
@@ -181,11 +192,14 @@ class _ApiConfigSectionState extends State<ApiConfigSection> {
 class _ProviderEditor extends StatefulWidget {
   final LlmProviderProfile profile;
   final bool isDefault;
+  final List<SamplerPreset> samplerPresets;
   final ProviderDiagnostics diagnostics;
   final ModelCatalogSnapshot? modelCatalogSnapshot;
   final Function(LlmProviderProfile) onSaveProvider;
   final VoidCallback? onDeleteProvider;
   final VoidCallback onSetDefault;
+  final Function(SamplerPreset) onAddSamplerPreset;
+  final Function(String) onDeleteSamplerPreset;
   final Function(LlmProviderProfile) onTestProvider;
   final Function(LlmProviderProfile) onDiscoverModels;
 
@@ -193,11 +207,14 @@ class _ProviderEditor extends StatefulWidget {
     super.key,
     required this.profile,
     required this.isDefault,
+    required this.samplerPresets,
     required this.diagnostics,
     required this.modelCatalogSnapshot,
     required this.onSaveProvider,
     required this.onDeleteProvider,
     required this.onSetDefault,
+    required this.onAddSamplerPreset,
+    required this.onDeleteSamplerPreset,
     required this.onTestProvider,
     required this.onDiscoverModels,
   });
@@ -211,6 +228,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   late final TextEditingController _apiKeyController;
   late final TextEditingController _baseUrlController;
   late final TextEditingController _modelController;
+  late final TextEditingController _temperatureController;
   late final TextEditingController _topPController;
   late final TextEditingController _topKController;
   late final TextEditingController _minPController;
@@ -222,6 +240,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   late final TextEditingController _topLogprobsController;
   late bool _logprobsEnabled;
   late String _reasoningEffort;
+  String? _selectedSamplerPresetId;
 
   @override
   void initState() {
@@ -230,6 +249,9 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _apiKeyController = TextEditingController(text: widget.profile.apiKey);
     _baseUrlController = TextEditingController(text: widget.profile.baseUrl);
     _modelController = TextEditingController(text: widget.profile.model);
+    _temperatureController = TextEditingController(
+      text: _formatOptional(widget.profile.temperature),
+    );
     _topPController = TextEditingController(
       text: _formatOptional(widget.profile.topP),
     );
@@ -268,6 +290,10 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _syncController(_apiKeyController, widget.profile.apiKey);
     _syncController(_baseUrlController, widget.profile.baseUrl);
     _syncController(_modelController, widget.profile.model);
+    _syncController(
+      _temperatureController,
+      _formatOptional(widget.profile.temperature),
+    );
     _syncController(_topPController, _formatOptional(widget.profile.topP));
     _syncController(_topKController, _formatOptional(widget.profile.topK));
     _syncController(_minPController, _formatOptional(widget.profile.minP));
@@ -302,6 +328,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _apiKeyController.dispose();
     _baseUrlController.dispose();
     _modelController.dispose();
+    _temperatureController.dispose();
     _topPController.dispose();
     _topKController.dispose();
     _minPController.dispose();
@@ -474,6 +501,21 @@ class _ProviderEditorState extends State<_ProviderEditor> {
             Text(
               loc.get('generationControls'),
               style: theme.textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            _buildSamplerPresetControls(theme, loc),
+            const SizedBox(height: 8),
+            TextFormField(
+              key: ValueKey('temperature_${profile.id}'),
+              controller: _temperatureController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: loc.get('temperature'),
+                hintText: loc.get('providerDefault'),
+              ),
+              onChanged: (_) => widget.onSaveProvider(_currentProfile()),
             ),
             const SizedBox(height: 8),
             Row(
@@ -785,6 +827,73 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     );
   }
 
+  Widget _buildSamplerPresetControls(ThemeData theme, AppLocalizations loc) {
+    final selectedPreset = widget.samplerPresets
+        .where((preset) => preset.id == _selectedSamplerPresetId)
+        .firstOrNull;
+    final selectedValue = selectedPreset?.id ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          key: ValueKey(
+            'sampler_${widget.profile.id}_${selectedValue}_${widget.samplerPresets.length}',
+          ),
+          initialValue: selectedValue,
+          decoration: InputDecoration(labelText: loc.get('samplerPreset')),
+          items: [
+            DropdownMenuItem(
+              value: '',
+              child: Text(loc.get('selectSamplerPreset')),
+            ),
+            ...widget.samplerPresets.map(
+              (preset) => DropdownMenuItem(
+                value: preset.id,
+                child: Text(preset.name, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ],
+          onChanged: (value) {
+            if (value == null || value.isEmpty) {
+              setState(() => _selectedSamplerPresetId = null);
+              return;
+            }
+            final preset = widget.samplerPresets.firstWhere(
+              (item) => item.id == value,
+              orElse: () => widget.samplerPresets.first,
+            );
+            _applySamplerPreset(preset);
+          },
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.save_outlined),
+              label: Text(loc.get('saveSamplerPreset')),
+              onPressed: _saveCurrentAsSamplerPreset,
+            ),
+            if (selectedPreset != null && !selectedPreset.isBuiltIn)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.delete_outline),
+                label: Text(loc.get('deleteSamplerPreset')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+                onPressed: () {
+                  widget.onDeleteSamplerPreset(selectedPreset.id);
+                  setState(() => _selectedSamplerPresetId = null);
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   LlmProviderProfile _currentProfile() {
     final topLogprobs = _logprobsEnabled
         ? _parseNullableInt(_topLogprobsController.text)
@@ -799,6 +908,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       contextWindow: widget.profile.contextWindow,
       maxTokens: widget.profile.maxTokens,
       isBuiltIn: widget.profile.isBuiltIn,
+      temperature: _parseNullableDouble(_temperatureController.text),
       topP: _parseNullableDouble(_topPController.text),
       topK: _parseNullableInt(_topKController.text),
       minP: _parseNullableDouble(_minPController.text),
@@ -815,6 +925,84 @@ class _ProviderEditorState extends State<_ProviderEditor> {
           ? null
           : _reasoningEffort,
     );
+  }
+
+  Future<void> _saveCurrentAsSamplerPreset() async {
+    final loc = AppLocalizations.of(context)!;
+    final controller = TextEditingController(
+      text: '${widget.profile.name} ${loc.get('samplerPreset')}',
+    );
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(loc.get('saveSamplerPreset')),
+          content: TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              labelText: loc.get('samplerPresetName'),
+            ),
+            autofocus: true,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(loc.get('cancel')),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, controller.text.trim()),
+              child: Text(loc.get('save')),
+            ),
+          ],
+        );
+      },
+    ).whenComplete(controller.dispose);
+
+    final trimmed = name?.trim();
+    if (trimmed == null || trimmed.isEmpty || !mounted) return;
+    final preset = SamplerPreset.fromProfile(
+      _currentProfile(),
+      id: 'sampler_${DateTime.now().millisecondsSinceEpoch}',
+      name: trimmed,
+    );
+    widget.onAddSamplerPreset(preset);
+    setState(() => _selectedSamplerPresetId = preset.id);
+  }
+
+  void _applySamplerPreset(SamplerPreset preset) {
+    final updated = preset.applyToProfile(_currentProfile());
+    _syncController(
+      _temperatureController,
+      _formatOptional(updated.temperature),
+    );
+    _syncController(_topPController, _formatOptional(updated.topP));
+    _syncController(_topKController, _formatOptional(updated.topK));
+    _syncController(_minPController, _formatOptional(updated.minP));
+    _syncController(
+      _frequencyPenaltyController,
+      _formatOptional(updated.frequencyPenalty),
+    );
+    _syncController(
+      _presencePenaltyController,
+      _formatOptional(updated.presencePenalty),
+    );
+    _syncController(
+      _repetitionPenaltyController,
+      _formatOptional(updated.repetitionPenalty),
+    );
+    _syncController(_seedController, _formatOptional(updated.seed));
+    _syncController(_logitBiasController, _formatLogitBias(updated.logitBias));
+    _syncController(
+      _topLogprobsController,
+      _formatOptional(updated.topLogprobs),
+    );
+    setState(() {
+      _selectedSamplerPresetId = preset.id;
+      _logprobsEnabled = updated.logprobs ?? false;
+      _reasoningEffort = updated.reasoningEffort ?? '';
+    });
+    widget.onSaveProvider(updated);
   }
 
   void _applyModel(String model) {
