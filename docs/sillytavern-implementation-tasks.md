@@ -245,3 +245,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Render selected character sprites on assistant chat messages.
 - [x] Add focused persistence tests and run verification.
 - [x] Commit this character sprite batch before continuing the roadmap.
+
+## Batch 30: Provider Sampler Presets
+
+- [x] Add reusable sampler preset entities with built-in defaults.
+- [x] Persist sampler presets in settings and include them in snapshots/backups.
+- [x] Add temperature to provider profiles so presets can control default generation temperature.
+- [x] Add provider settings UI to apply, save, and delete sampler presets.
+- [x] Add focused persistence tests and run verification.
+- [x] Commit this provider sampler preset batch before continuing the roadmap.
