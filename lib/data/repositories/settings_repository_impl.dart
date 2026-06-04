@@ -11,6 +11,7 @@ import '../../../domain/entities/persona.dart';
 import '../../../domain/entities/prompt_preset.dart';
 import '../../../domain/entities/quick_reply.dart';
 import '../../../domain/entities/sampler_preset.dart';
+import '../../../domain/entities/text_replacement_rule.dart';
 import '../../../domain/repositories/settings_repository.dart';
 
 class SettingsRepositoryImpl implements SettingsRepository {
@@ -425,6 +426,31 @@ class SettingsRepositoryImpl implements SettingsRepository {
   }
 
   @override
+  Future<Either<Failure, List<TextReplacementRule>>>
+  getTextReplacementRules() async {
+    try {
+      return Right(_loadTextReplacementRules());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> saveTextReplacementRules(
+    List<TextReplacementRule> rules,
+  ) async {
+    try {
+      await _prefs.setString(
+        AppConstants.keyTextReplacementRules,
+        jsonEncode(rules.map((rule) => rule.toJson()).toList()),
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, List<MediaAsset>>> getMediaAssets() async {
     try {
       return Right(_loadMediaAssets());
@@ -633,6 +659,22 @@ class SettingsRepositoryImpl implements SettingsRepository {
       byId[builtIn.id] = builtIn;
     }
     return byId.values.toList();
+  }
+
+  List<TextReplacementRule> _loadTextReplacementRules() {
+    final encoded = _prefs.getString(AppConstants.keyTextReplacementRules);
+    if (encoded == null || encoded.trim().isEmpty) return const [];
+
+    final decoded = jsonDecode(encoded);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map>()
+        .map(
+          (item) =>
+              TextReplacementRule.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .where((rule) => rule.pattern.trim().isNotEmpty)
+        .toList();
   }
 
   List<MediaAsset> _loadMediaAssets() {

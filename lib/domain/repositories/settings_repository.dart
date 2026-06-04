@@ -8,6 +8,7 @@ import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
 import '../entities/quick_reply.dart';
 import '../entities/sampler_preset.dart';
+import '../entities/text_replacement_rule.dart';
 
 abstract class SettingsRepository {
   Future<Either<Failure, String?>> getString(String key);
@@ -41,6 +42,10 @@ abstract class SettingsRepository {
   Future<Either<Failure, PromptPreset>> getDefaultPromptPreset();
   Future<Either<Failure, List<QuickReply>>> getQuickReplies();
   Future<Either<Failure, void>> saveQuickReplies(List<QuickReply> replies);
+  Future<Either<Failure, List<TextReplacementRule>>> getTextReplacementRules();
+  Future<Either<Failure, void>> saveTextReplacementRules(
+    List<TextReplacementRule> rules,
+  );
   Future<Either<Failure, List<MediaAsset>>> getMediaAssets();
   Future<Either<Failure, void>> saveMediaAssets(List<MediaAsset> assets);
   Future<Either<Failure, List<ChatVisualSettings>>> getChatVisualSettings();

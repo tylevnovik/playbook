@@ -200,6 +200,12 @@ void main() {
       ]),
     );
     await prefs.setString(
+      AppConstants.keyTextReplacementRules,
+      jsonEncode([
+        {'id': 'replacement_custom', 'name': 'Custom', 'pattern': 'secret'},
+      ]),
+    );
+    await prefs.setString(
       AppConstants.keyModelCatalogSnapshots,
       jsonEncode([
         {
@@ -240,6 +246,10 @@ void main() {
       contains('sampler_custom'),
     );
     expect(
+      snapshot['preferences'][AppConstants.keyTextReplacementRules],
+      contains('replacement_custom'),
+    );
+    expect(
       snapshot['preferences'][AppConstants.keyModelCatalogSnapshots],
       contains('openai/gpt-4.1'),
     );
@@ -257,6 +267,10 @@ void main() {
     expect(
       prefs.getString(AppConstants.keySamplerPresets),
       contains('sampler_custom'),
+    );
+    expect(
+      prefs.getString(AppConstants.keyTextReplacementRules),
+      contains('replacement_custom'),
     );
     expect(
       prefs.getString(AppConstants.keyModelCatalogSnapshots),

@@ -9,6 +9,7 @@ import '../entities/llm_config.dart';
 import '../entities/message.dart';
 import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
+import '../entities/text_replacement_rule.dart';
 import '../repositories/settings_repository.dart';
 import 'build_prompt.dart';
 
@@ -52,6 +53,12 @@ class BuildPromptPreview {
         (_) => <UserPersona>[],
         (value) => value,
       );
+      final replacementRulesResult = await settingsRepository
+          .getTextReplacementRules();
+      final replacementRules = replacementRulesResult.fold(
+        (_) => const <TextReplacementRule>[],
+        (value) => value,
+      );
       final defaultPersonaResult = await settingsRepository.getDefaultPersona();
       final defaultPersona = defaultPersonaResult.fold(
         (_) =>
@@ -73,6 +80,7 @@ class BuildPromptPreview {
         allAvailableCharacters: allAvailableCharacters,
         promptPreset: promptPreset,
         personas: personas,
+        textReplacementRules: replacementRules,
         groupChatControl: groupChatControl,
       );
 

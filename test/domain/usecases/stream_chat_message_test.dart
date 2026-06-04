@@ -7,6 +7,7 @@ import 'package:playbook/domain/entities/llm_config.dart';
 import 'package:playbook/domain/entities/message.dart';
 import 'package:playbook/domain/entities/persona.dart';
 import 'package:playbook/domain/entities/prompt_preset.dart';
+import 'package:playbook/domain/entities/text_replacement_rule.dart';
 import 'package:playbook/domain/repositories/chat_repository.dart';
 import 'package:playbook/domain/repositories/llm_repository.dart';
 import 'package:playbook/domain/repositories/settings_repository.dart';
@@ -99,6 +100,9 @@ void main() {
     when(
       () => settingsRepository.getPersonas(),
     ).thenAnswer((_) async => const Right([]));
+    when(
+      () => settingsRepository.getTextReplacementRules(),
+    ).thenAnswer((_) async => const Right(<TextReplacementRule>[]));
     when(() => settingsRepository.getDefaultPersona()).thenAnswer(
       (_) async => const Right(
         UserPersona(id: UserPersona.defaultPersonaId, name: 'User'),

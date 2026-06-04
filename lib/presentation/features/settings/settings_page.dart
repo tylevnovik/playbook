@@ -18,6 +18,7 @@ import 'widgets/media_asset_section.dart';
 import 'widgets/persona_section.dart';
 import 'widgets/prompt_preset_section.dart';
 import 'widgets/quick_reply_section.dart';
+import 'widgets/text_replacement_section.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -412,6 +413,19 @@ class SettingsPage extends StatelessWidget {
           },
           onDeleteReply: (id) {
             bloc.add(DeleteQuickReply(id));
+          },
+        ),
+        const SizedBox(height: 16),
+        TextReplacementSection(
+          rules: state.textReplacementRules,
+          onSaveRule: (rule) {
+            bloc.add(SaveTextReplacementRule(rule));
+          },
+          onAddRule: (rule) {
+            bloc.add(AddTextReplacementRule(rule));
+          },
+          onDeleteRule: (id) {
+            bloc.add(DeleteTextReplacementRule(id));
           },
         ),
         const SizedBox(height: 16),

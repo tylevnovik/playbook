@@ -9,6 +9,7 @@ import '../entities/group_chat_control.dart';
 import '../entities/message.dart';
 import '../entities/prompt_preset.dart';
 import '../entities/persona.dart';
+import '../entities/text_replacement_rule.dart';
 import '../repositories/chat_repository.dart';
 import '../repositories/llm_repository.dart';
 import '../repositories/settings_repository.dart';
@@ -61,6 +62,7 @@ class StreamChatMessage {
     );
 
     final personaContext = await _loadPersonaContext();
+    final replacementRules = await _loadTextReplacementRules();
 
     final userMessageId = DateTime.now().millisecondsSinceEpoch.toString();
     final userMessage = Message(
@@ -137,6 +139,7 @@ class StreamChatMessage {
       allAvailableCharacters: allAvailableCharacters,
       promptPreset: promptPreset,
       personas: personaContext.personas,
+      textReplacementRules: replacementRules,
       groupChatControl: groupChatControl,
     );
 
@@ -289,6 +292,7 @@ class StreamChatMessage {
     );
 
     final personaContext = await _loadPersonaContext();
+    final replacementRules = await _loadTextReplacementRules();
 
     final promptMessagesResult = await buildPrompt(
       chatId: chat.id,
@@ -304,6 +308,7 @@ class StreamChatMessage {
       allAvailableCharacters: allAvailableCharacters,
       promptPreset: promptPreset,
       personas: personaContext.personas,
+      textReplacementRules: replacementRules,
       groupChatControl: groupChatControl,
     );
 
@@ -433,6 +438,11 @@ class StreamChatMessage {
       (_) => PromptPreset.builtInPresets().first,
       (preset) => preset,
     );
+  }
+
+  Future<List<TextReplacementRule>> _loadTextReplacementRules() async {
+    final result = await settingsRepository.getTextReplacementRules();
+    return result.fold((_) => const <TextReplacementRule>[], (rules) => rules);
   }
 
   Future<_PersonaContext> _loadPersonaContext() async {

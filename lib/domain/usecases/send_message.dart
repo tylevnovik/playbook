@@ -6,6 +6,7 @@ import '../entities/message.dart';
 import '../entities/character.dart';
 import '../entities/persona.dart';
 import '../entities/prompt_preset.dart';
+import '../entities/text_replacement_rule.dart';
 import '../repositories/llm_repository.dart';
 import '../repositories/chat_repository.dart';
 import '../repositories/settings_repository.dart';
@@ -58,6 +59,7 @@ class SendMessage {
           stopStrings: promptPreset.stopStrings,
         );
         final personaContext = await _loadPersonaContext();
+        final replacementRules = await _loadTextReplacementRules();
 
         final messagesResult = await chatRepository.getBranchMessages(
           chatId,
@@ -126,6 +128,7 @@ class SendMessage {
               summary: currentSummary,
               promptPreset: promptPreset,
               personas: personaContext.personas,
+              textReplacementRules: replacementRules,
             );
 
             return await promptMessagesResult.fold(
@@ -209,6 +212,11 @@ class SendMessage {
       (value) => value,
     );
     return _PersonaContext(personas: personas, defaultPersona: defaultPersona);
+  }
+
+  Future<List<TextReplacementRule>> _loadTextReplacementRules() async {
+    final result = await settingsRepository.getTextReplacementRules();
+    return result.fold((_) => const <TextReplacementRule>[], (rules) => rules);
   }
 }
 

@@ -61,6 +61,7 @@ class ExportService {
     AppConstants.keyPromptPresets,
     AppConstants.keyDefaultPromptPresetId,
     AppConstants.keyQuickReplies,
+    AppConstants.keyTextReplacementRules,
     AppConstants.keyMediaAssets,
     AppConstants.keyChatVisualSettings,
     AppConstants.keyModelCatalogSnapshots,

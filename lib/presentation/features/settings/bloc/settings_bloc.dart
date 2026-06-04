@@ -11,6 +11,7 @@ import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/prompt_preset.dart';
 import '../../../../domain/entities/quick_reply.dart';
 import '../../../../domain/entities/sampler_preset.dart';
+import '../../../../domain/entities/text_replacement_rule.dart';
 import '../../../../domain/repositories/settings_repository.dart';
 
 abstract class SettingsEvent extends Equatable {
@@ -210,6 +211,33 @@ class DeleteQuickReply extends SettingsEvent {
   List<Object?> get props => [id];
 }
 
+class SaveTextReplacementRule extends SettingsEvent {
+  final TextReplacementRule rule;
+
+  SaveTextReplacementRule(this.rule);
+
+  @override
+  List<Object?> get props => [rule];
+}
+
+class AddTextReplacementRule extends SettingsEvent {
+  final TextReplacementRule rule;
+
+  AddTextReplacementRule(this.rule);
+
+  @override
+  List<Object?> get props => [rule];
+}
+
+class DeleteTextReplacementRule extends SettingsEvent {
+  final String id;
+
+  DeleteTextReplacementRule(this.id);
+
+  @override
+  List<Object?> get props => [id];
+}
+
 class AddMediaAsset extends SettingsEvent {
   final MediaAsset asset;
 
@@ -312,6 +340,7 @@ class SettingsLoaded extends SettingsState {
   final List<PromptPreset> promptPresets;
   final String defaultPromptPresetId;
   final List<QuickReply> quickReplies;
+  final List<TextReplacementRule> textReplacementRules;
   final List<MediaAsset> mediaAssets;
   final Map<String, ModelCatalogSnapshot> modelCatalogSnapshots;
   final Map<String, ProviderDiagnostics> diagnostics;
@@ -326,6 +355,7 @@ class SettingsLoaded extends SettingsState {
     required this.promptPresets,
     required this.defaultPromptPresetId,
     required this.quickReplies,
+    required this.textReplacementRules,
     required this.mediaAssets,
     this.modelCatalogSnapshots = const {},
     this.diagnostics = const {},
@@ -348,6 +378,7 @@ class SettingsLoaded extends SettingsState {
     List<PromptPreset>? promptPresets,
     String? defaultPromptPresetId,
     List<QuickReply>? quickReplies,
+    List<TextReplacementRule>? textReplacementRules,
     List<MediaAsset>? mediaAssets,
     Map<String, ModelCatalogSnapshot>? modelCatalogSnapshots,
     Map<String, ProviderDiagnostics>? diagnostics,
@@ -364,6 +395,7 @@ class SettingsLoaded extends SettingsState {
       defaultPromptPresetId:
           defaultPromptPresetId ?? this.defaultPromptPresetId,
       quickReplies: quickReplies ?? this.quickReplies,
+      textReplacementRules: textReplacementRules ?? this.textReplacementRules,
       mediaAssets: mediaAssets ?? this.mediaAssets,
       modelCatalogSnapshots:
           modelCatalogSnapshots ?? this.modelCatalogSnapshots,
@@ -382,6 +414,7 @@ class SettingsLoaded extends SettingsState {
     promptPresets,
     defaultPromptPresetId,
     quickReplies,
+    textReplacementRules,
     mediaAssets,
     modelCatalogSnapshots,
     diagnostics,
@@ -426,6 +459,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<SaveQuickReply>(_onSaveQuickReply);
     on<AddQuickReply>(_onAddQuickReply);
     on<DeleteQuickReply>(_onDeleteQuickReply);
+    on<SaveTextReplacementRule>(_onSaveTextReplacementRule);
+    on<AddTextReplacementRule>(_onAddTextReplacementRule);
+    on<DeleteTextReplacementRule>(_onDeleteTextReplacementRule);
     on<AddMediaAsset>(_onAddMediaAsset);
     on<SaveMediaAsset>(_onSaveMediaAsset);
     on<DeleteMediaAsset>(_onDeleteMediaAsset);
@@ -450,6 +486,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final defaultPromptPresetIdResult = await _repository
         .getDefaultPromptPresetId();
     final quickRepliesResult = await _repository.getQuickReplies();
+    final replacementRulesResult = await _repository.getTextReplacementRules();
     final mediaAssetsResult = await _repository.getMediaAssets();
     final modelCatalogResult = await _repository.getModelCatalogSnapshots();
 
@@ -463,6 +500,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         promptPresetsResult.fold((f) => f, (_) => null) ??
         defaultPromptPresetIdResult.fold((f) => f, (_) => null) ??
         quickRepliesResult.fold((f) => f, (_) => null) ??
+        replacementRulesResult.fold((f) => f, (_) => null) ??
         mediaAssetsResult.fold((f) => f, (_) => null) ??
         modelCatalogResult.fold((f) => f, (_) => null);
     if (failure != null) {
@@ -495,6 +533,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final quickReplies = quickRepliesResult.getOrElse(
       QuickReply.builtInReplies,
     );
+    final textReplacementRules = replacementRulesResult.getOrElse(
+      () => const <TextReplacementRule>[],
+    );
     final mediaAssets = mediaAssetsResult.getOrElse(() => const []);
     final modelCatalogSnapshots = {
       for (final snapshot in modelCatalogResult.getOrElse(() => const []))
@@ -512,6 +553,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         promptPresets: promptPresets,
         defaultPromptPresetId: defaultPromptPresetId,
         quickReplies: quickReplies,
+        textReplacementRules: textReplacementRules,
         mediaAssets: mediaAssets,
         modelCatalogSnapshots: modelCatalogSnapshots,
         diagnostics: previousDiagnostics,
@@ -1013,6 +1055,57 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final result = await _repository.saveQuickReplies(replies);
     result.fold((failure) => emit(SettingsError(failure.message)), (_) {
       emit(current.copyWith(quickReplies: replies));
+    });
+  }
+
+  Future<void> _onSaveTextReplacementRule(
+    SaveTextReplacementRule event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    if (event.rule.isBuiltIn) return;
+
+    final rules = current.textReplacementRules.map((rule) {
+      return rule.id == event.rule.id ? event.rule : rule;
+    }).toList();
+    final result = await _repository.saveTextReplacementRules(rules);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(textReplacementRules: rules));
+    });
+  }
+
+  Future<void> _onAddTextReplacementRule(
+    AddTextReplacementRule event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+
+    final rules = [...current.textReplacementRules, event.rule];
+    final result = await _repository.saveTextReplacementRules(rules);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(textReplacementRules: rules));
+    });
+  }
+
+  Future<void> _onDeleteTextReplacementRule(
+    DeleteTextReplacementRule event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    final target = current.textReplacementRules
+        .where((rule) => rule.id == event.id)
+        .firstOrNull;
+    if (target == null || target.isBuiltIn) return;
+
+    final rules = current.textReplacementRules
+        .where((rule) => rule.id != event.id)
+        .toList();
+    final result = await _repository.saveTextReplacementRules(rules);
+    result.fold((failure) => emit(SettingsError(failure.message)), (_) {
+      emit(current.copyWith(textReplacementRules: rules));
     });
   }
 

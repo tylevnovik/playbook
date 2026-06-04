@@ -10,6 +10,7 @@ import 'package:playbook/domain/entities/model_catalog.dart';
 import 'package:playbook/domain/entities/persona.dart';
 import 'package:playbook/domain/entities/quick_reply.dart';
 import 'package:playbook/domain/entities/sampler_preset.dart';
+import 'package:playbook/domain/entities/text_replacement_rule.dart';
 
 void main() {
   late SharedPreferences prefs;
@@ -274,6 +275,33 @@ void main() {
       );
     },
   );
+
+  test('text replacement rules persist regex controls', () async {
+    const rule = TextReplacementRule(
+      id: 'rule_secret',
+      name: 'Secret scrub',
+      pattern: r'secret (\w+)',
+      replacement: r'public $1',
+      isRegex: true,
+      caseSensitive: true,
+      enabled: true,
+    );
+
+    await repository.saveTextReplacementRules(const [rule]);
+
+    final rules = (await repository.getTextReplacementRules()).getOrElse(
+      () => const [],
+    );
+
+    expect(rules, hasLength(1));
+    expect(rules.single.pattern, r'secret (\w+)');
+    expect(rules.single.replacement, r'public $1');
+    expect(rules.single.caseSensitive, isTrue);
+    expect(
+      prefs.getString(AppConstants.keyTextReplacementRules),
+      contains('rule_secret'),
+    );
+  });
 
   test('model catalog snapshots persist by provider profile', () async {
     final snapshot = ModelCatalogSnapshot(

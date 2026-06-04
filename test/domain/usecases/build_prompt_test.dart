@@ -11,6 +11,7 @@ import 'package:playbook/domain/entities/llm_config.dart';
 import 'package:playbook/domain/entities/persona.dart';
 import 'package:playbook/domain/entities/prompt_preset.dart';
 import 'package:playbook/domain/entities/story_state.dart';
+import 'package:playbook/domain/entities/text_replacement_rule.dart';
 import 'package:playbook/domain/entities/world_book.dart';
 
 class MockWorldBookRepository extends Mock implements WorldBookRepository {}
@@ -548,6 +549,59 @@ void main() {
       expect(userMsg.content, '[Rook]: I slip into the alley.');
     });
   });
+
+  test(
+    'buildPrompt applies text replacement rules to prompt history',
+    () async {
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+      final sourceMessage = Message(
+        id: 'msg1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'The secret code is 42.',
+        createdAt: DateTime.now(),
+      );
+
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      final result = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: null,
+        allCharacters: const [],
+        worldBookIds: const [],
+        messages: [sourceMessage],
+        config: config,
+        username: 'Alice',
+        textReplacementRules: const [
+          TextReplacementRule(
+            id: 'rule1',
+            name: 'Scrub secret',
+            pattern: 'secret code',
+            replacement: 'public clue',
+            isRegex: false,
+          ),
+        ],
+      );
+
+      result.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final userMsg = promptMessages.firstWhere((m) => m.id == 'msg1');
+        expect(userMsg.content, '[Alice]: The public clue is 42.');
+        expect(sourceMessage.content, 'The secret code is 42.');
+      });
+    },
+  );
 
   test(
     'buildPrompt keeps summary before world context and debounces matched world book entries',

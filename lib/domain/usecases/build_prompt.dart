@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:collection/collection.dart';
 import '../../core/error/failures.dart';
+import '../../core/utils/text_replacement_engine.dart';
 import '../../core/utils/token_estimator.dart';
 import '../entities/character.dart';
 import '../entities/group_chat_control.dart';
@@ -8,6 +9,7 @@ import '../entities/message.dart';
 import '../entities/llm_config.dart';
 import '../entities/persona.dart';
 import '../entities/story_state.dart';
+import '../entities/text_replacement_rule.dart';
 import '../entities/world_book.dart';
 import '../entities/prompt_preset.dart';
 import '../repositories/world_book_repository.dart';
@@ -39,6 +41,7 @@ class BuildPrompt {
     List<Character> allAvailableCharacters = const [],
     PromptPreset? promptPreset,
     List<UserPersona> personas = const [],
+    List<TextReplacementRule> textReplacementRules = const [],
     GroupChatControl groupChatControl = const GroupChatControl(),
   }) async {
     final promptMessages = <Message>[];
@@ -222,7 +225,11 @@ class BuildPrompt {
         .reversed;
     final userName = username ?? 'User';
     for (final msg in recentMessages) {
-      final msgTokens = TokenEstimator.estimate(msg.content);
+      final transformedContent = applyTextReplacementRules(
+        msg.content,
+        textReplacementRules,
+      );
+      final msgTokens = TokenEstimator.estimate(transformedContent);
       if (tokenBudget - msgTokens < 0) break;
       tokenBudget -= msgTokens;
 
@@ -254,12 +261,12 @@ class BuildPrompt {
         prefix = '[$userName]';
       }
 
-      final formattedContent = msg.content.trim().startsWith('[')
-          ? msg.content
+      final formattedContent = transformedContent.trim().startsWith('[')
+          ? transformedContent
           : _formatHistoryMessage(
               activePreset,
               speaker: prefix.replaceAll(RegExp(r'^\[|\]$'), ''),
-              message: msg.content,
+              message: transformedContent,
             );
       promptMessages.add(msg.copyWith(content: formattedContent));
     }

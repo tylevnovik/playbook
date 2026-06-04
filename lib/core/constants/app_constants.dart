@@ -68,6 +68,7 @@ class AppConstants {
   static const String keyPromptPresets = 'prompt_presets';
   static const String keyDefaultPromptPresetId = 'default_prompt_preset_id';
   static const String keyQuickReplies = 'quick_replies';
+  static const String keyTextReplacementRules = 'text_replacement_rules';
   static const String keyMediaAssets = 'media_assets';
   static const String keyChatVisualSettings = 'chat_visual_settings';
   static const String keyModelCatalogSnapshots = 'model_catalog_snapshots';
