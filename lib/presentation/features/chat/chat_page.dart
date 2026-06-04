@@ -1088,6 +1088,23 @@ class _ChatPageState extends State<ChatPage> {
                       .replaceAll('{count}', '${preview.estimatedTokens}'),
                 ),
               ),
+              Chip(
+                label: Text(
+                  loc
+                      .get('promptPreviewTokenizerProfile')
+                      .replaceAll('{profile}', preview.tokenizerProfileLabel),
+                ),
+              ),
+              ...preview.comparisonEstimates.map(
+                (estimate) => Chip(
+                  label: Text(
+                    loc
+                        .get('promptPreviewTokenizerEstimate')
+                        .replaceAll('{profile}', estimate.label)
+                        .replaceAll('{count}', '${estimate.tokens}'),
+                  ),
+                ),
+              ),
               if (preview.config.stopStrings.isNotEmpty)
                 Chip(
                   label: Text(

@@ -84,18 +84,27 @@ class BuildPromptPreview {
         groupChatControl: groupChatControl,
       );
 
-      return promptResult.map(
-        (promptMessages) => PromptPreview(
+      return promptResult.map((promptMessages) {
+        final tokenizerProfile = TokenEstimator.profileFor(
+          providerType: effectiveConfig.providerType.name,
+          model: effectiveConfig.model,
+        );
+        final contents = promptMessages.map((message) => message.content);
+        return PromptPreview(
           config: effectiveConfig,
           promptPreset: promptPreset,
           messages: promptMessages,
-          sections: promptMessages.map(_sectionForMessage).toList(),
-          estimatedTokens: promptMessages.fold<int>(
-            0,
-            (sum, message) => sum + TokenEstimator.estimate(message.content),
+          sections: promptMessages
+              .map((message) => _sectionForMessage(message, tokenizerProfile))
+              .toList(),
+          tokenizerProfile: tokenizerProfile,
+          estimatedTokens: TokenEstimator.estimateMessages(
+            contents,
+            profile: tokenizerProfile,
           ),
-        ),
-      );
+          comparisonEstimates: TokenEstimator.compareProfiles(contents),
+        );
+      });
     });
   }
 }
@@ -105,15 +114,22 @@ class PromptPreview {
   final PromptPreset promptPreset;
   final List<Message> messages;
   final List<PromptPreviewSection> sections;
+  final TokenizerProfile tokenizerProfile;
   final int estimatedTokens;
+  final List<TokenEstimate> comparisonEstimates;
 
   const PromptPreview({
     required this.config,
     required this.promptPreset,
     required this.messages,
     required this.sections,
+    required this.tokenizerProfile,
     required this.estimatedTokens,
+    required this.comparisonEstimates,
   });
+
+  String get tokenizerProfileLabel =>
+      TokenEstimator.labelForProfile(tokenizerProfile);
 }
 
 class PromptPreviewSection {
@@ -132,7 +148,10 @@ class PromptPreviewSection {
   });
 }
 
-PromptPreviewSection _sectionForMessage(Message message) {
+PromptPreviewSection _sectionForMessage(
+  Message message,
+  TokenizerProfile tokenizerProfile,
+) {
   return PromptPreviewSection(
     id: message.id,
     role: message.role.name,
@@ -144,6 +163,9 @@ PromptPreviewSection _sectionForMessage(Message message) {
       _ => 'conversation_history',
     },
     content: message.content,
-    estimatedTokens: TokenEstimator.estimate(message.content),
+    estimatedTokens: TokenEstimator.estimate(
+      message.content,
+      profile: tokenizerProfile,
+    ),
   );
 }
