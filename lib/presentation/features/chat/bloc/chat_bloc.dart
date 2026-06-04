@@ -9,6 +9,7 @@ import '../../../../domain/entities/persona.dart';
 import '../../../../domain/entities/quick_reply.dart';
 import '../../../../domain/entities/world_book.dart';
 import '../../../../domain/entities/story_state.dart';
+import '../../../../data/services/chat_auto_backup_service.dart';
 import '../../../../domain/repositories/world_book_repository.dart';
 import '../../../../domain/repositories/story_state_repository.dart';
 import '../../../../domain/repositories/settings_repository.dart';
@@ -28,6 +29,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   final WorldBookRepository worldBookRepository;
   final RewriteChatMessage rewriteChatMessage;
   final StreamChatMessage streamChatMessage;
+  final ChatAutoBackupService chatAutoBackupService;
 
   ChatBloc({
     required this.loadCharacter,
@@ -37,6 +39,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     required this.worldBookRepository,
     required this.rewriteChatMessage,
     required this.streamChatMessage,
+    required this.chatAutoBackupService,
   }) : super(ChatInitial()) {
     on<LoadChat>(_onLoadChat);
     on<SendChatMessage>(_onSendChatMessage);
@@ -217,6 +220,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         groupChatControl: event.groupChatControl,
       )) {
         if (progress.isComplete) {
+          await _writeAutoBackup(progress.chat);
           await _loadMessagesAndBranches(
             currentState.characters,
             progress.chat,
@@ -660,6 +664,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         groupChatControl: event.groupChatControl,
       )) {
         if (progress.isComplete) {
+          await _writeAutoBackup(progress.chat);
           await _loadMessagesAndBranches(
             currentState.characters,
             progress.chat,
@@ -797,6 +802,14 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       } catch (e) {
         emit(ChatError(e.toString()));
       }
+    }
+  }
+
+  Future<void> _writeAutoBackup(Chat chat) async {
+    try {
+      await chatAutoBackupService.writeBackup(chat.id, title: chat.title);
+    } catch (_) {
+      // Auto backups should never interrupt the active chat flow.
     }
   }
 }

@@ -84,6 +84,84 @@ void main() {
     expect(exported['messages'][1]['is_canon'], isTrue);
   });
 
+  test('calculates stats and exports auto backup payload', () async {
+    final messages = [
+      Message(
+        id: 'm1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'Look at the harbor.',
+        attachments: const [
+          MessageAttachment(path: 'base64-image', mimeType: 'image/png'),
+        ],
+        tokensUsed: 7,
+        createdAt: now,
+      ),
+      Message(
+        id: 'm2',
+        chatId: 'chat1',
+        parentId: 'm1',
+        role: MessageRole.assistant,
+        content: 'The fog rolls in.',
+        tokensUsed: 11,
+        createdAt: now.add(const Duration(minutes: 1)),
+        isCanon: true,
+      ),
+      Message(
+        id: 'm3',
+        chatId: 'chat1',
+        parentId: 'm1',
+        role: MessageRole.assistant,
+        content: 'A lantern flickers.',
+        tokensUsed: 5,
+        createdAt: now.add(const Duration(minutes: 2)),
+      ),
+      Message(
+        id: 'm4',
+        chatId: 'chat1',
+        role: MessageRole.system,
+        content: 'Scene note.',
+        tokensUsed: 3,
+        createdAt: now.add(const Duration(minutes: 3)),
+      ),
+    ];
+
+    when(
+      () => repository.getChat('chat1'),
+    ).thenAnswer((_) async => Right(chat));
+    when(
+      () => repository.getMessages('chat1'),
+    ).thenAnswer((_) async => Right(messages));
+
+    final stats = await service.calculateStats('chat1');
+
+    expect(stats.messageCount, 4);
+    expect(stats.userMessageCount, 1);
+    expect(stats.assistantMessageCount, 2);
+    expect(stats.systemMessageCount, 1);
+    expect(stats.canonMessageCount, 1);
+    expect(stats.branchCandidateCount, 1);
+    expect(stats.attachmentCount, 1);
+    expect(stats.totalTokens, 26);
+    expect(stats.turns, hasLength(1));
+    expect(stats.turns.single.assistantMessageIds, ['m2', 'm3']);
+    expect(stats.turns.single.totalTokens, 23);
+
+    final exported =
+        jsonDecode(await service.exportAutoBackup('chat1'))
+            as Map<String, dynamic>;
+
+    expect(exported['type'], 'playbook_chat_auto_backup');
+    expect(exported['backup_name'], startsWith('playbook_chat_auto_backup_'));
+    expect(exported['chat']['title'], 'Harbor Scene');
+    expect(exported['stats']['tokens']['total'], 26);
+    expect(exported['stats']['turns'].single['assistant_message_ids'], [
+      'm2',
+      'm3',
+    ]);
+    expect(exported['messages'], hasLength(4));
+  });
+
   test(
     'exports SillyTavern JSONL with metadata, speakers, and swipes',
     () async {
@@ -256,6 +334,71 @@ void main() {
           that: isA<Chat>()
               .having((chat) => chat.title, 'title', 'Imported Harbor')
               .having((chat) => chat.summary, 'summary', 'Imported summary'),
+        ),
+      ),
+    ).called(1);
+  });
+
+  test('imports auto backup chat payloads with stats ignored', () async {
+    final importedChat = Chat(
+      id: 'backup-chat',
+      characterIds: const ['char1'],
+      worldBookIds: const [],
+      createdAt: now,
+      updatedAt: now,
+    );
+    final savedMessages = <Message>[];
+
+    when(
+      () => repository.createChat(characterIds: const ['char1']),
+    ).thenAnswer((_) async => Right(importedChat));
+    when(
+      () => repository.updateChat(any()),
+    ).thenAnswer((_) async => const Right(null));
+    when(() => repository.saveMessage(any())).thenAnswer((invocation) async {
+      final message = invocation.positionalArguments.single as Message;
+      savedMessages.add(message);
+      return Right(message);
+    });
+
+    final importedId = await service.importChat(
+      jsonEncode({
+        'type': 'playbook_chat_auto_backup',
+        'version': 1,
+        'chat': {
+          'title': 'Auto Backup Harbor',
+          'summary': 'Stats should not affect import.',
+          'character_ids': ['char1'],
+          'world_book_ids': [],
+        },
+        'stats': {
+          'message_count': 1,
+          'tokens': {'total': 3},
+        },
+        'messages': [
+          {
+            'id': 'old-user',
+            'role': 'user',
+            'content': 'Recovered.',
+            'tokens_used': 3,
+            'created_at': now.toIso8601String(),
+          },
+        ],
+      }),
+    );
+
+    expect(importedId, 'backup-chat');
+    expect(savedMessages, hasLength(1));
+    expect(savedMessages.single.content, 'Recovered.');
+    expect(savedMessages.single.tokensUsed, 3);
+    verify(
+      () => repository.updateChat(
+        any(
+          that: isA<Chat>().having(
+            (chat) => chat.title,
+            'title',
+            'Auto Backup Harbor',
+          ),
         ),
       ),
     ).called(1);

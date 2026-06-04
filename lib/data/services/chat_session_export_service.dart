@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../domain/entities/chat.dart';
 import '../../domain/entities/group_chat_control.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/repositories/chat_repository.dart';
@@ -9,29 +10,60 @@ class ChatSessionExportService {
 
   ChatSessionExportService(this._chatRepository);
 
+  static String autoBackupFileName({
+    required String chatId,
+    String? title,
+    DateTime? exportedAt,
+  }) {
+    final timestamp = (exportedAt ?? DateTime.now()).millisecondsSinceEpoch;
+    final titlePart = _safeFilePart(title?.trim() ?? '');
+    final fallbackPart = _safeFilePart(chatId);
+    final namePart = titlePart.isEmpty ? fallbackPart : titlePart;
+    return 'playbook_chat_auto_backup_${namePart}_$timestamp.json';
+  }
+
+  static String _safeFilePart(String value) {
+    return value
+        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
+        .replaceAll(RegExp(r'\s+'), '_')
+        .trim();
+  }
+
+  Future<ChatSessionStats> calculateStats(String chatId) async {
+    final session = await _loadSession(chatId);
+    return ChatSessionStats.fromMessages(session.messages);
+  }
+
   Future<String> exportChat(String chatId) async {
-    final chatResult = await _chatRepository.getChat(chatId);
-    final chat = chatResult.getOrElse(
-      () => throw const FormatException('Chat not found'),
-    );
-    final messagesResult = await _chatRepository.getMessages(chatId);
-    final messages = messagesResult.getOrElse(
-      () => throw const FormatException('Chat messages not found'),
-    );
+    final session = await _loadSession(chatId);
 
     final payload = {
       'type': 'playbook_chat_session',
       'version': 1,
       'exported_at': DateTime.now().toIso8601String(),
-      'chat': {
-        'title': chat.title,
-        'summary': chat.summary,
-        'character_ids': chat.characterIds,
-        'world_book_ids': chat.worldBookIds,
-        'created_at': chat.createdAt.toIso8601String(),
-        'updated_at': chat.updatedAt.toIso8601String(),
-      },
-      'messages': messages.map(_messageToJson).toList(),
+      'chat': _chatToJson(session.chat),
+      'messages': session.messages.map(_messageToJson).toList(),
+    };
+
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  Future<String> exportAutoBackup(String chatId) async {
+    final session = await _loadSession(chatId);
+    final exportedAt = DateTime.now();
+    final stats = ChatSessionStats.fromMessages(session.messages);
+    final payload = {
+      'type': 'playbook_chat_auto_backup',
+      'version': 1,
+      'exported_at': exportedAt.toIso8601String(),
+      'backup_name': autoBackupFileName(
+        chatId: session.chat.id,
+        title: session.chat.title,
+        exportedAt: exportedAt,
+      ),
+      'chat': _chatToJson(session.chat),
+      'stats': stats.toJson(),
+      'messages': session.messages.map(_messageToJson).toList(),
     };
 
     return const JsonEncoder.withIndent('  ').convert(payload);
@@ -153,7 +185,8 @@ class ChatSessionExportService {
     if (_isSillyTavernGroupPayload(payload)) {
       return _importSillyTavernGroupPayload(payload);
     }
-    if (payload['type'] != 'playbook_chat_session') {
+    if (payload['type'] != 'playbook_chat_session' &&
+        payload['type'] != 'playbook_chat_auto_backup') {
       throw const FormatException('Unsupported chat session type');
     }
 
@@ -212,6 +245,29 @@ class ChatSessionExportService {
     }
 
     return chat.id;
+  }
+
+  Future<_ChatSessionData> _loadSession(String chatId) async {
+    final chatResult = await _chatRepository.getChat(chatId);
+    final chat = chatResult.getOrElse(
+      () => throw const FormatException('Chat not found'),
+    );
+    final messagesResult = await _chatRepository.getMessages(chatId);
+    final messages = messagesResult.getOrElse(
+      () => throw const FormatException('Chat messages not found'),
+    );
+    return _ChatSessionData(chat: chat, messages: messages);
+  }
+
+  Map<String, dynamic> _chatToJson(Chat chat) {
+    return {
+      'title': chat.title,
+      'summary': chat.summary,
+      'character_ids': chat.characterIds,
+      'world_book_ids': chat.worldBookIds,
+      'created_at': chat.createdAt.toIso8601String(),
+      'updated_at': chat.updatedAt.toIso8601String(),
+    };
   }
 
   Future<String> importSillyTavernJsonl(String jsonlContent) {
@@ -647,6 +703,200 @@ class ChatSessionExportService {
         .toList();
     return attachments.isEmpty ? null : attachments;
   }
+}
+
+class ChatSessionStats {
+  final int messageCount;
+  final int userMessageCount;
+  final int assistantMessageCount;
+  final int systemMessageCount;
+  final int canonMessageCount;
+  final int branchCandidateCount;
+  final int attachmentCount;
+  final int totalTokens;
+  final int userTokens;
+  final int assistantTokens;
+  final int systemTokens;
+  final int messagesWithTokenUsage;
+  final DateTime? firstMessageAt;
+  final DateTime? lastMessageAt;
+  final List<ChatTurnTokenUsage> turns;
+
+  const ChatSessionStats({
+    required this.messageCount,
+    required this.userMessageCount,
+    required this.assistantMessageCount,
+    required this.systemMessageCount,
+    required this.canonMessageCount,
+    required this.branchCandidateCount,
+    required this.attachmentCount,
+    required this.totalTokens,
+    required this.userTokens,
+    required this.assistantTokens,
+    required this.systemTokens,
+    required this.messagesWithTokenUsage,
+    required this.firstMessageAt,
+    required this.lastMessageAt,
+    required this.turns,
+  });
+
+  factory ChatSessionStats.fromMessages(List<Message> messages) {
+    final sorted = List<Message>.from(messages)
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final childrenByParent = <String, List<Message>>{};
+    for (final message in sorted) {
+      final parentId = message.parentId;
+      if (parentId != null) {
+        childrenByParent.putIfAbsent(parentId, () => []).add(message);
+      }
+    }
+    for (final children in childrenByParent.values) {
+      children.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    }
+
+    int tokenSum(MessageRole role) => sorted
+        .where((message) => message.role == role)
+        .fold(0, (sum, message) => sum + (message.tokensUsed ?? 0));
+    final groupedCandidates = <String, List<Message>>{};
+    for (final message in sorted) {
+      final key = '${message.parentId ?? 'root'}:${message.role.name}';
+      groupedCandidates.putIfAbsent(key, () => []).add(message);
+    }
+    final branchCandidateCount = groupedCandidates.values.fold<int>(
+      0,
+      (sum, group) => sum + (group.length > 1 ? group.length - 1 : 0),
+    );
+
+    final turns = sorted
+        .where((message) => message.role == MessageRole.user)
+        .map((message) {
+          final assistantMessages = _assistantDescendants(
+            message.id,
+            childrenByParent,
+          );
+          final userTokens = message.tokensUsed ?? 0;
+          final assistantTokens = assistantMessages.fold(
+            0,
+            (sum, assistant) => sum + (assistant.tokensUsed ?? 0),
+          );
+          return ChatTurnTokenUsage(
+            userMessageId: message.id,
+            assistantMessageIds: assistantMessages
+                .map((assistant) => assistant.id)
+                .toList(),
+            startedAt: message.createdAt,
+            userTokens: userTokens,
+            assistantTokens: assistantTokens,
+          );
+        })
+        .toList();
+
+    final userTokens = tokenSum(MessageRole.user);
+    final assistantTokens = tokenSum(MessageRole.assistant);
+    final systemTokens = tokenSum(MessageRole.system);
+    return ChatSessionStats(
+      messageCount: sorted.length,
+      userMessageCount: sorted
+          .where((message) => message.role == MessageRole.user)
+          .length,
+      assistantMessageCount: sorted
+          .where((message) => message.role == MessageRole.assistant)
+          .length,
+      systemMessageCount: sorted
+          .where((message) => message.role == MessageRole.system)
+          .length,
+      canonMessageCount: sorted.where((message) => message.isCanon).length,
+      branchCandidateCount: branchCandidateCount,
+      attachmentCount: sorted.fold(
+        0,
+        (sum, message) => sum + (message.attachments?.length ?? 0),
+      ),
+      totalTokens: userTokens + assistantTokens + systemTokens,
+      userTokens: userTokens,
+      assistantTokens: assistantTokens,
+      systemTokens: systemTokens,
+      messagesWithTokenUsage: sorted
+          .where((message) => message.tokensUsed != null)
+          .length,
+      firstMessageAt: sorted.isEmpty ? null : sorted.first.createdAt,
+      lastMessageAt: sorted.isEmpty ? null : sorted.last.createdAt,
+      turns: turns,
+    );
+  }
+
+  static List<Message> _assistantDescendants(
+    String parentId,
+    Map<String, List<Message>> childrenByParent,
+  ) {
+    final result = <Message>[];
+    final queue = List<Message>.from(childrenByParent[parentId] ?? const []);
+    while (queue.isNotEmpty) {
+      final message = queue.removeAt(0);
+      if (message.role == MessageRole.assistant) {
+        result.add(message);
+        queue.addAll(childrenByParent[message.id] ?? const []);
+      }
+    }
+    return result;
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'message_count': messageCount,
+      'user_message_count': userMessageCount,
+      'assistant_message_count': assistantMessageCount,
+      'system_message_count': systemMessageCount,
+      'canon_message_count': canonMessageCount,
+      'branch_candidate_count': branchCandidateCount,
+      'attachment_count': attachmentCount,
+      'tokens': {
+        'total': totalTokens,
+        'user': userTokens,
+        'assistant': assistantTokens,
+        'system': systemTokens,
+        'messages_with_usage': messagesWithTokenUsage,
+      },
+      'first_message_at': firstMessageAt?.toIso8601String(),
+      'last_message_at': lastMessageAt?.toIso8601String(),
+      'turns': turns.map((turn) => turn.toJson()).toList(),
+    };
+  }
+}
+
+class ChatTurnTokenUsage {
+  final String userMessageId;
+  final List<String> assistantMessageIds;
+  final DateTime startedAt;
+  final int userTokens;
+  final int assistantTokens;
+
+  const ChatTurnTokenUsage({
+    required this.userMessageId,
+    required this.assistantMessageIds,
+    required this.startedAt,
+    required this.userTokens,
+    required this.assistantTokens,
+  });
+
+  int get totalTokens => userTokens + assistantTokens;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'user_message_id': userMessageId,
+      'assistant_message_ids': assistantMessageIds,
+      'started_at': startedAt.toIso8601String(),
+      'user_tokens': userTokens,
+      'assistant_tokens': assistantTokens,
+      'total_tokens': totalTokens,
+    };
+  }
+}
+
+class _ChatSessionData {
+  final Chat chat;
+  final List<Message> messages;
+
+  const _ChatSessionData({required this.chat, required this.messages});
 }
 
 class _SillyTavernJsonlPayload {

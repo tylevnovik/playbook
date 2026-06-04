@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/file_saver/file_saver.dart';
+import '../../../data/services/chat_auto_backup_service.dart';
 import '../../../data/services/chat_session_export_service.dart';
 import '../../../domain/entities/group_chat_control.dart';
 import '../../../domain/entities/media_asset.dart';
@@ -32,7 +33,12 @@ import 'widgets/chat_bubble.dart';
 import 'widgets/chat_input.dart';
 import 'widgets/chat_drawer.dart';
 
-enum _ChatExportFormat { playbookJson, sillyTavernJsonl, sillyTavernGroup }
+enum _ChatExportFormat {
+  playbookJson,
+  autoBackupJson,
+  sillyTavernJsonl,
+  sillyTavernGroup,
+}
 
 class ChatPage extends StatefulWidget {
   final String chatId;
@@ -117,6 +123,9 @@ class _ChatPageState extends State<ChatPage> {
         _ChatExportFormat.playbookJson => await service.exportChat(
           state.chat.id,
         ),
+        _ChatExportFormat.autoBackupJson => await service.exportAutoBackup(
+          state.chat.id,
+        ),
         _ChatExportFormat.sillyTavernJsonl =>
           await service.exportSillyTavernJsonl(
             state.chat.id,
@@ -133,6 +142,11 @@ class _ChatPageState extends State<ChatPage> {
       final fileName = switch (format) {
         _ChatExportFormat.playbookJson =>
           'playbook_chat_${safeTitle}_$timestamp.json',
+        _ChatExportFormat.autoBackupJson =>
+          ChatSessionExportService.autoBackupFileName(
+            chatId: state.chat.id,
+            title: safeTitle,
+          ),
         _ChatExportFormat.sillyTavernJsonl =>
           'sillytavern_chat_${safeTitle}_$timestamp.jsonl',
         _ChatExportFormat.sillyTavernGroup =>
@@ -144,6 +158,7 @@ class _ChatPageState extends State<ChatPage> {
         mimeType: switch (format) {
           _ChatExportFormat.sillyTavernJsonl => 'application/x-jsonlines',
           _ChatExportFormat.playbookJson ||
+          _ChatExportFormat.autoBackupJson ||
           _ChatExportFormat.sillyTavernGroup => 'application/json',
         },
       );
@@ -181,6 +196,10 @@ class _ChatPageState extends State<ChatPage> {
           child: Text(loc.get('exportChatSession')),
         ),
         PopupMenuItem(
+          value: _ChatExportFormat.autoBackupJson,
+          child: Text(loc.get('exportChatAutoBackup')),
+        ),
+        PopupMenuItem(
           value: _ChatExportFormat.sillyTavernJsonl,
           child: Text(loc.get('exportSillyTavernJsonl')),
         ),
@@ -189,6 +208,151 @@ class _ChatPageState extends State<ChatPage> {
           child: Text(loc.get('exportSillyTavernGroup')),
         ),
       ],
+    );
+  }
+
+  void _showChatStatsDialog(BuildContext context, ChatLoaded state) {
+    final loc = AppLocalizations.of(context)!;
+    final statsFuture = ChatSessionExportService(
+      getIt<ChatRepository>(),
+    ).calculateStats(state.chat.id);
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(loc.get('chatStats')),
+          content: SizedBox(
+            width: 520,
+            child: FutureBuilder<ChatSessionStats>(
+              future: statsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const SizedBox(
+                    height: 160,
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError || snapshot.data == null) {
+                  return Text(loc.get('chatStatsFailed'));
+                }
+                return _buildChatStatsContent(context, snapshot.data!);
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(loc.get('close')),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildChatStatsContent(BuildContext context, ChatSessionStats stats) {
+    final loc = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final recentTurns = stats.turns.reversed.take(6).toList().reversed.toList();
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 420),
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Chip(
+                label: Text(
+                  loc
+                      .get('chatStatsMessages')
+                      .replaceAll('{count}', '${stats.messageCount}'),
+                ),
+              ),
+              Chip(
+                label: Text(
+                  loc
+                      .get('chatStatsTokens')
+                      .replaceAll('{count}', '${stats.totalTokens}'),
+                ),
+              ),
+              Chip(
+                label: Text(
+                  loc
+                      .get('chatStatsTurns')
+                      .replaceAll('{count}', '${stats.turns.length}'),
+                ),
+              ),
+              Chip(
+                label: Text(
+                  loc
+                      .get('chatStatsBranches')
+                      .replaceAll('{count}', '${stats.branchCandidateCount}'),
+                ),
+              ),
+              Chip(
+                label: Text(
+                  loc
+                      .get('chatStatsAttachments')
+                      .replaceAll('{count}', '${stats.attachmentCount}'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            loc
+                .get('chatStatsRoles')
+                .replaceAll('{user}', '${stats.userMessageCount}')
+                .replaceAll('{assistant}', '${stats.assistantMessageCount}')
+                .replaceAll('{system}', '${stats.systemMessageCount}'),
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            loc
+                .get('chatStatsTokenRoles')
+                .replaceAll('{user}', '${stats.userTokens}')
+                .replaceAll('{assistant}', '${stats.assistantTokens}')
+                .replaceAll('{system}', '${stats.systemTokens}'),
+            style: theme.textTheme.bodyMedium,
+          ),
+          if (recentTurns.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              loc.get('chatStatsRecentTurns'),
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            ...recentTurns.map((turn) {
+              final index = stats.turns.indexOf(turn) + 1;
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  loc
+                      .get('chatStatsTurnLine')
+                      .replaceAll('{index}', '$index')
+                      .replaceAll('{total}', '${turn.totalTokens}'),
+                ),
+                subtitle: Text(
+                  loc
+                      .get('chatStatsTurnDetail')
+                      .replaceAll('{user}', '${turn.userTokens}')
+                      .replaceAll('{assistant}', '${turn.assistantTokens}')
+                      .replaceAll(
+                        '{messages}',
+                        '${turn.assistantMessageIds.length}',
+                      ),
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
     );
   }
 
@@ -213,6 +377,9 @@ class _ChatPageState extends State<ChatPage> {
         worldBookRepository: getIt<WorldBookRepository>(),
         rewriteChatMessage: getIt<RewriteChatMessage>(),
         streamChatMessage: getIt<StreamChatMessage>(),
+        chatAutoBackupService: ChatAutoBackupService(
+          ChatSessionExportService(getIt<ChatRepository>()),
+        ),
       )..add(LoadChat(chatId: widget.chatId)),
       child: BlocConsumer<ChatBloc, ChatState>(
         listener: (context, state) {
@@ -286,6 +453,11 @@ class _ChatPageState extends State<ChatPage> {
               icon: const Icon(Icons.manage_search_outlined),
               tooltip: loc.get('promptPreview'),
               onPressed: () => _showPromptPreviewDialog(context, state),
+            ),
+            IconButton(
+              icon: const Icon(Icons.query_stats_outlined),
+              tooltip: loc.get('chatStats'),
+              onPressed: () => _showChatStatsDialog(context, state),
             ),
             _buildExportMenu(context, state),
             IconButton(
@@ -412,6 +584,11 @@ class _ChatPageState extends State<ChatPage> {
                     icon: const Icon(Icons.manage_search_outlined),
                     tooltip: loc.get('promptPreview'),
                     onPressed: () => _showPromptPreviewDialog(context, state),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.query_stats_outlined),
+                    tooltip: loc.get('chatStats'),
+                    onPressed: () => _showChatStatsDialog(context, state),
                   ),
                   _buildExportMenu(context, state),
                   IconButton(
