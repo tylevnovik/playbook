@@ -254,3 +254,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add provider settings UI to apply, save, and delete sampler presets.
 - [x] Add focused persistence tests and run verification.
 - [x] Commit this provider sampler preset batch before continuing the roadmap.
+
+## Batch 31: Regex Text Replacement Rules
+
+- [x] Add text replacement rule entities and settings persistence.
+- [x] Apply enabled replacement rules to outgoing prompt history without mutating saved chat messages.
+- [x] Add settings UI for creating, editing, duplicating, and deleting replacement rules.
+- [x] Include replacement rules in settings snapshots/backups.
+- [x] Add focused replacement and prompt tests, then run verification.
+- [x] Commit this regex replacement batch before continuing the roadmap.
