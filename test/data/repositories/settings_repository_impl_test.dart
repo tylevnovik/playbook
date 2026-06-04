@@ -136,24 +136,47 @@ void main() {
     expect(prefs.getString(AppConstants.keyMediaAssets), isNotNull);
   });
 
-  test('chat visual settings persist selected backgrounds', () async {
-    await repository.saveChatVisualSettings(const [
-      ChatVisualSettings(chatId: 'chat1', backgroundAssetId: 'asset_bg'),
-      ChatVisualSettings(chatId: 'chat2'),
-    ]);
+  test(
+    'chat visual settings persist backgrounds and character sprites',
+    () async {
+      await repository.saveChatVisualSettings(const [
+        ChatVisualSettings(
+          chatId: 'chat1',
+          backgroundAssetId: 'asset_bg',
+          spriteAssetIdsByCharacterId: {'char1': 'sprite_happy'},
+        ),
+        ChatVisualSettings(
+          chatId: 'chat2',
+          spriteAssetIdsByCharacterId: {
+            'char2': 'sprite_neutral',
+            ' ': 'sprite_ignored',
+            'char3': ' ',
+          },
+        ),
+        ChatVisualSettings(chatId: 'chat3'),
+      ]);
 
-    final settings = (await repository.getChatVisualSettings()).getOrElse(
-      () => const [],
-    );
+      final settings = (await repository.getChatVisualSettings()).getOrElse(
+        () => const [],
+      );
 
-    expect(settings, hasLength(1));
-    expect(settings.single.chatId, 'chat1');
-    expect(settings.single.backgroundAssetId, 'asset_bg');
-    expect(
-      prefs.getString(AppConstants.keyChatVisualSettings),
-      contains('asset_bg'),
-    );
-  });
+      expect(settings, hasLength(2));
+      final chat1 = settings.firstWhere((setting) => setting.chatId == 'chat1');
+      final chat2 = settings.firstWhere((setting) => setting.chatId == 'chat2');
+      expect(chat1.backgroundAssetId, 'asset_bg');
+      expect(chat1.spriteAssetIdsByCharacterId, {'char1': 'sprite_happy'});
+      expect(chat2.backgroundAssetId, isNull);
+      expect(chat2.spriteAssetIdsByCharacterId, {'char2': 'sprite_neutral'});
+      expect(
+        prefs.getString(AppConstants.keyChatVisualSettings),
+        contains('asset_bg'),
+      );
+      expect(
+        prefs.getString(AppConstants.keyChatVisualSettings),
+        contains('sprite_neutral'),
+      );
+    },
+  );
 
   test('provider profiles persist advanced sampler controls', () async {
     const profile = LlmProviderProfile(

@@ -437,14 +437,21 @@ class SettingsRepositoryImpl implements SettingsRepository {
       for (final setting in settings) {
         final chatId = setting.chatId.trim();
         final backgroundAssetId = setting.backgroundAssetId?.trim();
+        final spriteAssetIdsByCharacterId = _normalizeStringMap(
+          setting.spriteAssetIdsByCharacterId,
+        );
         if (chatId.isEmpty ||
-            backgroundAssetId == null ||
-            backgroundAssetId.isEmpty) {
+            ((backgroundAssetId == null || backgroundAssetId.isEmpty) &&
+                spriteAssetIdsByCharacterId.isEmpty)) {
           continue;
         }
         normalized[chatId] = ChatVisualSettings(
           chatId: chatId,
-          backgroundAssetId: backgroundAssetId,
+          backgroundAssetId:
+              backgroundAssetId == null || backgroundAssetId.isEmpty
+              ? null
+              : backgroundAssetId,
+          spriteAssetIdsByCharacterId: spriteAssetIdsByCharacterId,
         );
       }
 
@@ -628,13 +635,23 @@ class SettingsRepositoryImpl implements SettingsRepository {
     final byChat = <String, ChatVisualSettings>{};
     for (final setting in settings) {
       if (setting.chatId.trim().isEmpty) continue;
-      if (setting.backgroundAssetId == null ||
-          setting.backgroundAssetId!.trim().isEmpty) {
+      if (!setting.hasVisualData) {
         continue;
       }
       byChat[setting.chatId] = setting;
     }
     return byChat.values.toList();
+  }
+
+  Map<String, String> _normalizeStringMap(Map<String, String> values) {
+    final normalized = <String, String>{};
+    for (final entry in values.entries) {
+      final key = entry.key.trim();
+      final value = entry.value.trim();
+      if (key.isEmpty || value.isEmpty) continue;
+      normalized[key] = value;
+    }
+    return normalized;
   }
 
   List<ModelCatalogSnapshot> _loadModelCatalogSnapshots() {

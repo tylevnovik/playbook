@@ -89,6 +89,14 @@ class UpdateChatBackgroundAsset extends ChatEvent {
   List<Object?> get props => [assetId];
 }
 
+class UpdateChatSpriteAsset extends ChatEvent {
+  final String characterId;
+  final String? assetId;
+  UpdateChatSpriteAsset({required this.characterId, this.assetId});
+  @override
+  List<Object?> get props => [characterId, assetId];
+}
+
 class AddStoryState extends ChatEvent {
   final StoryStateCategory category;
   final String? targetId;

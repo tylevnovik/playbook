@@ -49,6 +49,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<UpdateChatTitle>(_onUpdateChatTitle);
     on<UpdateChatWorldBooks>(_onUpdateChatWorldBooks);
     on<UpdateChatBackgroundAsset>(_onUpdateChatBackgroundAsset);
+    on<UpdateChatSpriteAsset>(_onUpdateChatSpriteAsset);
     on<AddStoryState>(_onAddStoryState);
     on<UpdateStoryStateEvent>(_onUpdateStoryState);
     on<DeleteStoryStateEvent>(_onDeleteStoryState);
@@ -130,20 +131,31 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
             .where((asset) => asset.type == MediaAssetType.background)
             .map((asset) => asset.id)
             .toSet();
+        final spriteAssetIds = mediaAssets
+            .where((asset) => asset.type == MediaAssetType.sprite)
+            .map((asset) => asset.id)
+            .toSet();
         final visualSettingsResult = await settingsRepository
             .getChatVisualSettings();
         final visualSettings = visualSettingsResult.fold(
           (_) => <ChatVisualSettings>[],
           (list) => list,
         );
-        final selectedBackgroundAssetId = visualSettings
-            .firstWhereOrNull((setting) => setting.chatId == chat.id)
-            ?.backgroundAssetId;
+        final selectedVisualSettings = visualSettings.firstWhereOrNull(
+          (setting) => setting.chatId == chat.id,
+        );
+        final selectedBackgroundAssetId =
+            selectedVisualSettings?.backgroundAssetId;
         final backgroundAssetId =
             selectedBackgroundAssetId != null &&
                 backgroundAssetIds.contains(selectedBackgroundAssetId)
             ? selectedBackgroundAssetId
             : null;
+        final spriteAssetIdsByCharacterId = _validSpriteSelections(
+          selectedVisualSettings?.spriteAssetIdsByCharacterId ?? const {},
+          validAssetIds: spriteAssetIds,
+          validCharacterIds: chat.characterIds.toSet(),
+        );
         final defaultPersonaResult = await settingsRepository
             .getDefaultPersona();
         final defaultPersona = defaultPersonaResult.fold(
@@ -191,6 +203,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
               defaultPersonaId: defaultPersonaId,
               username: defaultPersona.name,
               backgroundAssetId: backgroundAssetId,
+              spriteAssetIdsByCharacterId: spriteAssetIdsByCharacterId,
             ),
           );
         });
@@ -415,13 +428,25 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           final updated = settings
               .where((setting) => setting.chatId != currentState.chat.id)
               .toList();
-          if (backgroundAssetId != null) {
-            updated.add(
-              ChatVisualSettings(
-                chatId: currentState.chat.id,
-                backgroundAssetId: backgroundAssetId,
-              ),
-            );
+          final currentSetting =
+              settings.firstWhereOrNull(
+                (setting) => setting.chatId == currentState.chat.id,
+              ) ??
+              ChatVisualSettings(chatId: currentState.chat.id);
+          final nextSetting = currentSetting.copyWith(
+            backgroundAssetId: backgroundAssetId,
+            spriteAssetIdsByCharacterId: _validSpriteSelections(
+              currentSetting.spriteAssetIdsByCharacterId,
+              validAssetIds: currentState.mediaAssets
+                  .where((asset) => asset.type == MediaAssetType.sprite)
+                  .map((asset) => asset.id)
+                  .toSet(),
+              validCharacterIds: currentState.chat.characterIds.toSet(),
+            ),
+            clearBackgroundAsset: backgroundAssetId == null,
+          );
+          if (nextSetting.hasVisualData) {
+            updated.add(nextSetting);
           }
 
           final saveResult = await settingsRepository.saveChatVisualSettings(
@@ -433,6 +458,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
             (_) async => emit(
               currentState.copyWith(
                 backgroundAssetId: backgroundAssetId,
+                spriteAssetIdsByCharacterId:
+                    nextSetting.spriteAssetIdsByCharacterId,
                 clearBackgroundAsset: backgroundAssetId == null,
                 clearGenerationError: true,
               ),
@@ -441,6 +468,98 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         },
       );
     }
+  }
+
+  Future<void> _onUpdateChatSpriteAsset(
+    UpdateChatSpriteAsset event,
+    Emitter<ChatState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is ChatLoaded) {
+      final characterId = event.characterId.trim();
+      if (characterId.isEmpty ||
+          !currentState.chat.characterIds.contains(characterId)) {
+        return;
+      }
+
+      final requestedAssetId = event.assetId?.trim();
+      final spriteAssetId = requestedAssetId == null || requestedAssetId.isEmpty
+          ? null
+          : requestedAssetId;
+      final spriteAssetIds = currentState.mediaAssets
+          .where((asset) => asset.type == MediaAssetType.sprite)
+          .map((asset) => asset.id)
+          .toSet();
+      if (spriteAssetId != null && !spriteAssetIds.contains(spriteAssetId)) {
+        return;
+      }
+
+      final settingsResult = await settingsRepository.getChatVisualSettings();
+      await settingsResult.fold(
+        (failure) async =>
+            emit(currentState.copyWith(generationError: failure.message)),
+        (settings) async {
+          final updated = settings
+              .where((setting) => setting.chatId != currentState.chat.id)
+              .toList();
+          final currentSetting =
+              settings.firstWhereOrNull(
+                (setting) => setting.chatId == currentState.chat.id,
+              ) ??
+              ChatVisualSettings(chatId: currentState.chat.id);
+          final nextSprites = Map<String, String>.from(
+            currentSetting.spriteAssetIdsByCharacterId,
+          );
+          if (spriteAssetId == null) {
+            nextSprites.remove(characterId);
+          } else {
+            nextSprites[characterId] = spriteAssetId;
+          }
+          final nextSetting = currentSetting.copyWith(
+            spriteAssetIdsByCharacterId: _validSpriteSelections(
+              nextSprites,
+              validAssetIds: spriteAssetIds,
+              validCharacterIds: currentState.chat.characterIds.toSet(),
+            ),
+          );
+          if (nextSetting.hasVisualData) {
+            updated.add(nextSetting);
+          }
+
+          final saveResult = await settingsRepository.saveChatVisualSettings(
+            updated,
+          );
+          await saveResult.fold(
+            (failure) async =>
+                emit(currentState.copyWith(generationError: failure.message)),
+            (_) async => emit(
+              currentState.copyWith(
+                spriteAssetIdsByCharacterId:
+                    nextSetting.spriteAssetIdsByCharacterId,
+                clearGenerationError: true,
+              ),
+            ),
+          );
+        },
+      );
+    }
+  }
+
+  Map<String, String> _validSpriteSelections(
+    Map<String, String> spriteAssetIdsByCharacterId, {
+    required Set<String> validAssetIds,
+    required Set<String> validCharacterIds,
+  }) {
+    final validSelections = <String, String>{};
+    for (final entry in spriteAssetIdsByCharacterId.entries) {
+      final characterId = entry.key.trim();
+      final assetId = entry.value.trim();
+      if (characterId.isEmpty || assetId.isEmpty) continue;
+      if (!validCharacterIds.contains(characterId)) continue;
+      if (!validAssetIds.contains(assetId)) continue;
+      validSelections[characterId] = assetId;
+    }
+    return validSelections;
   }
 
   Future<void> _onAddStoryState(

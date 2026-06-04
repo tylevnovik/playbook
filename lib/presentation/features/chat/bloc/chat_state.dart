@@ -33,6 +33,7 @@ class ChatLoaded extends ChatState {
   final String defaultPersonaId;
   final String username;
   final String? backgroundAssetId;
+  final Map<String, String> spriteAssetIdsByCharacterId;
   final bool isSending;
   final String? generationError;
 
@@ -52,6 +53,7 @@ class ChatLoaded extends ChatState {
     this.defaultPersonaId = UserPersona.defaultPersonaId,
     this.username = 'User',
     this.backgroundAssetId,
+    this.spriteAssetIdsByCharacterId = const {},
     this.isSending = false,
     this.generationError,
   });
@@ -72,6 +74,7 @@ class ChatLoaded extends ChatState {
     String? defaultPersonaId,
     String? username,
     String? backgroundAssetId,
+    Map<String, String>? spriteAssetIdsByCharacterId,
     bool? isSending,
     String? generationError,
     bool clearGenerationError = false,
@@ -97,6 +100,8 @@ class ChatLoaded extends ChatState {
       backgroundAssetId: clearBackgroundAsset
           ? null
           : backgroundAssetId ?? this.backgroundAssetId,
+      spriteAssetIdsByCharacterId:
+          spriteAssetIdsByCharacterId ?? this.spriteAssetIdsByCharacterId,
       isSending: isSending ?? this.isSending,
       generationError: clearGenerationError
           ? null
@@ -121,6 +126,7 @@ class ChatLoaded extends ChatState {
     defaultPersonaId,
     username,
     backgroundAssetId,
+    spriteAssetIdsByCharacterId,
     isSending,
     generationError,
   ];

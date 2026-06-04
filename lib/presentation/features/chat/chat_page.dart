@@ -491,6 +491,13 @@ class _ChatPageState extends State<ChatPage> {
           onBackgroundAssetChanged: (assetId) {
             context.read<ChatBloc>().add(UpdateChatBackgroundAsset(assetId));
           },
+          selectedSpriteAssetIdsByCharacterId:
+              state.spriteAssetIdsByCharacterId,
+          onSpriteAssetChanged: (characterId, assetId) {
+            context.read<ChatBloc>().add(
+              UpdateChatSpriteAsset(characterId: characterId, assetId: assetId),
+            );
+          },
           selectedCharacterIds: state.chat.characterIds,
           allAvailableCharacters: state.allAvailableCharacters,
           onCharactersChanged: (newIds) {
@@ -623,6 +630,16 @@ class _ChatPageState extends State<ChatPage> {
                 onBackgroundAssetChanged: (assetId) {
                   context.read<ChatBloc>().add(
                     UpdateChatBackgroundAsset(assetId),
+                  );
+                },
+                selectedSpriteAssetIdsByCharacterId:
+                    state.spriteAssetIdsByCharacterId,
+                onSpriteAssetChanged: (characterId, assetId) {
+                  context.read<ChatBloc>().add(
+                    UpdateChatSpriteAsset(
+                      characterId: characterId,
+                      assetId: assetId,
+                    ),
                   );
                 },
                 selectedCharacterIds: state.chat.characterIds,
@@ -1342,11 +1359,22 @@ class _ChatPageState extends State<ChatPage> {
         (state.characters.isNotEmpty ? state.characters.first : null);
     final charName = senderChar?.name ?? 'Assistant';
     final charAvatar = senderChar?.avatarPath;
+    final spriteAssetId =
+        msg.role == MessageRole.assistant && senderChar != null
+        ? state.spriteAssetIdsByCharacterId[senderChar.id]
+        : null;
+    final characterSprite = state.mediaAssets
+        .firstWhereOrNull(
+          (asset) =>
+              asset.type == MediaAssetType.sprite && asset.id == spriteAssetId,
+        )
+        ?.dataUri;
 
     return ChatBubble(
       message: msg,
       characterName: charName,
       characterAvatar: charAvatar,
+      characterSprite: characterSprite,
       branchCount: branchCount,
       currentBranchIndex: currentBranchIndex,
       availableCharacters: state.allAvailableCharacters,

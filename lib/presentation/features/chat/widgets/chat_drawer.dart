@@ -15,6 +15,8 @@ class ChatDrawer extends StatefulWidget {
   final List<MediaAsset> mediaAssets;
   final String? selectedBackgroundAssetId;
   final ValueChanged<String?> onBackgroundAssetChanged;
+  final Map<String, String> selectedSpriteAssetIdsByCharacterId;
+  final void Function(String characterId, String? assetId) onSpriteAssetChanged;
 
   final List<String> selectedCharacterIds;
   final List<Character> allAvailableCharacters;
@@ -42,6 +44,8 @@ class ChatDrawer extends StatefulWidget {
     required this.mediaAssets,
     this.selectedBackgroundAssetId,
     required this.onBackgroundAssetChanged,
+    this.selectedSpriteAssetIdsByCharacterId = const {},
+    required this.onSpriteAssetChanged,
     required this.selectedCharacterIds,
     required this.allAvailableCharacters,
     required this.onCharactersChanged,
@@ -63,10 +67,12 @@ class ChatDrawer extends StatefulWidget {
 
 class _ChatDrawerState extends State<ChatDrawer> {
   static const _noBackgroundValue = '';
+  static const _noSpriteValue = '';
 
   late double _temperature;
   late int _maxTokens;
   late String _selectedBackgroundAssetId;
+  late Map<String, String> _selectedSpriteAssetIdsByCharacterId;
   late GroupChatActivationMode _groupChatActivationMode;
   late Set<String> _disabledGroupCharacterIds;
   final _promptController = TextEditingController();
@@ -78,6 +84,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
     _maxTokens = widget.initialMaxTokens;
     _selectedBackgroundAssetId =
         widget.selectedBackgroundAssetId ?? _noBackgroundValue;
+    _selectedSpriteAssetIdsByCharacterId = Map<String, String>.from(
+      widget.selectedSpriteAssetIdsByCharacterId,
+    );
     _groupChatActivationMode = widget.initialGroupChatActivationMode;
     _disabledGroupCharacterIds = Set<String>.from(
       widget.initialDisabledGroupCharacterIds,
@@ -93,6 +102,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
       _selectedBackgroundAssetId =
           widget.selectedBackgroundAssetId ?? _noBackgroundValue;
     }
+    _selectedSpriteAssetIdsByCharacterId = Map<String, String>.from(
+      widget.selectedSpriteAssetIdsByCharacterId,
+    );
   }
 
   @override
@@ -129,6 +141,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
         .toList();
     final backgroundAssets = widget.mediaAssets
         .where((asset) => asset.type == MediaAssetType.background)
+        .toList();
+    final spriteAssets = widget.mediaAssets
+        .where((asset) => asset.type == MediaAssetType.sprite)
         .toList();
 
     return Drawer(
@@ -220,6 +235,8 @@ class _ChatDrawerState extends State<ChatDrawer> {
             ),
             const SizedBox(height: 24),
             _buildBackgroundSection(theme, loc, backgroundAssets),
+            const SizedBox(height: 24),
+            _buildSpriteSection(theme, loc, selectedCharacters, spriteAssets),
             const SizedBox(height: 24),
             const Divider(),
             const SizedBox(height: 12),
@@ -515,6 +532,155 @@ class _ChatDrawerState extends State<ChatDrawer> {
   }
 
   MediaAsset? _backgroundAssetById(List<MediaAsset> assets, String id) {
+    for (final asset in assets) {
+      if (asset.id == id) return asset;
+    }
+    return null;
+  }
+
+  Widget _buildSpriteSection(
+    ThemeData theme,
+    AppLocalizations loc,
+    List<Character> selectedCharacters,
+    List<MediaAsset> spriteAssets,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          loc.get('characterSprites'),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (selectedCharacters.isEmpty)
+          Text(
+            loc.get('noSelectedCharactersForSprites'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
+        else if (spriteAssets.isEmpty)
+          Text(
+            loc.get('noSpriteAssets'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          ...selectedCharacters.map(
+            (character) => _buildCharacterSpriteSelector(
+              theme,
+              loc,
+              character,
+              spriteAssets,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCharacterSpriteSelector(
+    ThemeData theme,
+    AppLocalizations loc,
+    Character character,
+    List<MediaAsset> spriteAssets,
+  ) {
+    final selectedAsset = _spriteAssetById(
+      spriteAssets,
+      _selectedSpriteAssetIdsByCharacterId[character.id] ?? _noSpriteValue,
+    );
+    final selectedValue = selectedAsset == null
+        ? _noSpriteValue
+        : selectedAsset.id;
+    final provider = selectedAsset == null
+        ? null
+        : adaptiveImageProvider(selectedAsset.dataUri);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String>(
+            key: ValueKey(
+              'sprite-${character.id}-$selectedValue-${spriteAssets.length}',
+            ),
+            initialValue: selectedValue,
+            decoration: InputDecoration(
+              labelText: loc
+                  .get('characterSpriteFor')
+                  .replaceAll('{name}', character.name),
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              DropdownMenuItem(
+                value: _noSpriteValue,
+                child: Text(loc.get('characterSpriteNone')),
+              ),
+              ...spriteAssets.map(
+                (asset) => DropdownMenuItem(
+                  value: asset.id,
+                  child: Text(asset.title, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ],
+            onChanged: (value) {
+              final nextValue = value ?? _noSpriteValue;
+              setState(() {
+                if (nextValue == _noSpriteValue) {
+                  _selectedSpriteAssetIdsByCharacterId.remove(character.id);
+                } else {
+                  _selectedSpriteAssetIdsByCharacterId[character.id] =
+                      nextValue;
+                }
+              });
+              widget.onSpriteAssetChanged(
+                character.id,
+                nextValue == _noSpriteValue ? null : nextValue,
+              );
+            },
+          ),
+          if (selectedAsset != null && provider != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: SizedBox(
+                      width: 48,
+                      height: 64,
+                      child: Image(image: provider, fit: BoxFit.contain),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    selectedAsset.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  MediaAsset? _spriteAssetById(List<MediaAsset> assets, String id) {
     for (final asset in assets) {
       if (asset.id == id) return asset;
     }

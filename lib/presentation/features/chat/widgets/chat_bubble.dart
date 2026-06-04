@@ -12,6 +12,7 @@ class ChatBubble extends StatefulWidget {
   final Message message;
   final String characterName;
   final String? characterAvatar;
+  final String? characterSprite;
   final int branchCount;
   final int currentBranchIndex;
   final VoidCallback? onPreviousBranch;
@@ -35,6 +36,7 @@ class ChatBubble extends StatefulWidget {
     required this.message,
     required this.characterName,
     this.characterAvatar,
+    this.characterSprite,
     this.branchCount = 1,
     this.currentBranchIndex = 0,
     this.onPreviousBranch,
@@ -303,19 +305,7 @@ class _ChatBubbleState extends State<ChatBubble> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isUser) ...[
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: theme.colorScheme.primaryContainer,
-              backgroundImage: adaptiveImageProvider(displayAvatar),
-              child: displayAvatar == null || displayAvatar.isEmpty
-                  ? Text(
-                      displayName.isNotEmpty
-                          ? displayName[0].toUpperCase()
-                          : '?',
-                      style: theme.textTheme.labelMedium,
-                    )
-                  : null,
-            ),
+            _buildSenderVisual(theme, displayName, displayAvatar),
             const SizedBox(width: 8),
           ],
           Flexible(
@@ -511,6 +501,46 @@ class _ChatBubbleState extends State<ChatBubble> {
     if (senderId == null || !senderId.startsWith('st:')) return null;
     final name = senderId.substring(3).trim();
     return name.isEmpty ? null : name;
+  }
+
+  Widget _buildSenderVisual(
+    ThemeData theme,
+    String displayName,
+    String? displayAvatar,
+  ) {
+    final spriteProvider = adaptiveImageProvider(widget.characterSprite);
+    if (spriteProvider != null) {
+      return Tooltip(
+        message: displayName,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: SizedBox(
+              width: 56,
+              height: 76,
+              child: Image(image: spriteProvider, fit: BoxFit.contain),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return CircleAvatar(
+      radius: 16,
+      backgroundColor: theme.colorScheme.primaryContainer,
+      backgroundImage: adaptiveImageProvider(displayAvatar),
+      child: displayAvatar == null || displayAvatar.isEmpty
+          ? Text(
+              displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+              style: theme.textTheme.labelMedium,
+            )
+          : null,
+    );
   }
 
   String? _tokenLabel(BuildContext context) {

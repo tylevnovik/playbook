@@ -308,6 +308,11 @@ class AppLocalizations {
       'sceneBackground': '场景背景',
       'sceneBackgroundNone': '无背景',
       'noBackgroundAssets': '暂无背景资产。',
+      'characterSprites': '角色 Sprite',
+      'characterSpriteFor': '{name} 的 Sprite',
+      'characterSpriteNone': '无 Sprite',
+      'noSpriteAssets': '暂无 Sprite 资产。',
+      'noSelectedCharactersForSprites': '当前会话没有已绑定角色。',
       'copySuffix': '副本',
       'promptPresetVariables':
           '可用变量：{base_system_prompt}, {preset_system_prompt}, {character_section}, {character_instructions_section}, {user}, {user_description}, {speaker}, {message}。',
@@ -748,6 +753,12 @@ class AppLocalizations {
       'sceneBackground': 'Scene Background',
       'sceneBackgroundNone': 'No Background',
       'noBackgroundAssets': 'No background assets yet.',
+      'characterSprites': 'Character Sprites',
+      'characterSpriteFor': "{name}'s Sprite",
+      'characterSpriteNone': 'No Sprite',
+      'noSpriteAssets': 'No sprite assets yet.',
+      'noSelectedCharactersForSprites':
+          'No characters are linked to this chat.',
       'copySuffix': 'Copy',
       'promptPresetVariables':
           'Variables: {base_system_prompt}, {preset_system_prompt}, {character_section}, {character_instructions_section}, {user}, {user_description}, {speaker}, {message}.',
