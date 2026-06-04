@@ -90,25 +90,25 @@ Playbook 目前已经具备“角色卡 + 世界书 + 多角色聊天 + 本地�
 
 ### P2：平台化能力
 
-10. 扩展系统
+10. 扩展系统（建议不做）
 
     SillyTavern 有 extension manifest、启停、依赖、hook、安装/更新/分支切换。Playbook 目前没有插件/扩展架构。短期不建议直接追完整扩展系统，可以先抽“内置模块注册点”：Prompt 注入、消息菜单动作、设置页模块、资产处理器。
 
     参考：`reference_repos/SillyTavern/public/scripts/extensions.js`、`reference_repos/SillyTavern/src/endpoints/extensions.js`
 
-11. 向量、长期记忆和搜索
+11. 向量、长期记忆和搜索（这个感觉对本地应用来说有点太重了，可以不做）
 
     SillyTavern 有 vectors endpoints、多个 embedding provider、memory extension、web search/visit endpoints。Playbook 目前是 summary + world book + story state，没有语义检索记忆和网页检索。
 
     参考：`reference_repos/SillyTavern/src/endpoints/vectors.js`、`reference_repos/SillyTavern/src/vectors/`、`reference_repos/SillyTavern/src/endpoints/search.js`
 
-12. 多模态工具
+12. 多模态工具（暂时不做）
 
     Playbook 支持图片作为用户附件输入，但 SillyTavern 还覆盖 caption、TTS/STT、翻译、Stable Diffusion / OpenAI / Google / Horde / NovelAI 图像生成、视频生成等。可按“创作场景”逐步补，不必一次性平台化。
 
     参考：`reference_repos/SillyTavern/src/endpoints/speech.js`、`reference_repos/SillyTavern/src/endpoints/translate.js`、`reference_repos/SillyTavern/src/endpoints/stable-diffusion.js`
 
-13. 多用户、安全和服务端
+13. 多用户、安全和服务端（暂时不做）
 
     SillyTavern 是 Node/Express 本地服务，支持账号、basic auth、SSO、IP whitelist、host whitelist、CSRF、rate limiting、数据备份。Playbook 是 Flutter 本地应用，这些不一定都需要；如果未来要做 Web/共享部署，才应纳入路线图。
 

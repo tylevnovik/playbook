@@ -12,7 +12,7 @@ Playbook 是一个基于 Flutter 开发的现代、响应式且功能丰富的�
 - 📚 **世界设定（世界书）管理**：创建和维护背景设定条目、名词解释及背景大纲。让您的 AI 角色在对话过程中动态引用背景知识。
 - 💬 **沉浸式聊天室**：
   - 支持完整 **Markdown** 语法渲染的对话泡泡。
-  - 支持 Token 估算和实时验证的输入区域。
+  - 支持 Token 估算和实时验证的输入区域，估算器支持根据不同的提供商 and 模型架构感应具体的 Tokenizer Profile（如 cl100k_base、o200k_base 等），并在 Prompt Preview 弹窗中提供当前模型与对比模型的 Token 计数。
   - 多会话并发管理与聊天历史记录列表。
   - 👥 **多角色群聊与 AI-DM 跑团模式**：支持在单个聊天室中与多个角色同时进行角色扮演。AI 将充当跑团主持人 (DM) 进行剧情叙事与环境描写（使用 `[DM]` 前缀），并根据上下文扮演不同的角色进行对话输出（使用 `[角色名]` 前缀）。
   - 🎭 **灵活的发言人切换与分身皮肤**：支持在发送消息前自由切换发言人身份，可以扮演默认玩家、旁白/DM（用于环境与场景描写）或角色库中的任意角色。
@@ -21,14 +21,27 @@ Playbook 是一个基于 Flutter 开发的现代、响应式且功能丰富的�
   - 🧹 **分支与消息递归删除**：删除单条消息时可递归清理后续所有分支回复，维护整洁的剧情线。
   - 🧠 **提示词缓存（Prompt Caching）友好型上下文优化**：调整上下文拼接顺序，将最静态的 System 和摘要 Summary 前置，动态的世界书上下文和历史消息后置。引入对话轮数级（锁定 4 轮）的世界书条目防抖/锁死机制，防止前缀抖动以极大提升缓存命中率、降低延迟与成本。
   - 🛠️ **丰富的消息交互操作**：支持以特定角色视角重写消息、局部选区续写、编辑消息以及锁定当前分支为主线。
+- 🤝 **SillyTavern 生态系统兼容性**：支持导入/导出 SillyTavern 兼容的角色卡（嵌入 Exif 元数据的 PNG，或 JSON V1/V2 格式）、世界设定 JSON 配置文件、群组配置文件，以及聊天记录日志（JSONL/JSON 格式），完美融入第三方创作生态。
+- 👤 **用户 Persona 与身份库**：支持创建和管理多个用户 Persona 卡片，支持上传自定义头像（便携式保存为 Data URI 格式）。可在输入框身份选择器中动态切换发送人身份。
+- 🎯 **世界书高级触发与匹配机制**：
+  - 支持二级关键字、Any/All 匹配逻辑、大小写敏感、全字匹配、常驻/选择性触发模式，以及触发概率配置。
+  - 支持扫描深度限制、激活延迟、冷却抑制、自定义常驻轮数（Sticky Turns）以及自定义插入位置（在历史记录之前或之后）。
+- 🔀 **群聊高级调度控制**：在群聊中配置发言人顺序与激活模式（自然发言、列表轮流、顺序发言）、自动回合延迟、队列管理以及深度级 System Prompt 注入。
+- ⚙️ **大模型高级控制与采样器预设**：
+  - 支持配置温度（Temperature）、`min_p`、`top_k`、`repetition_penalty`、`frequency_penalty`、`presence_penalty` 以及 `seed` 等高级参数。
+  - 支持配置 Token 级 Logit Bias 映射、Reasoning Effort（推理倾向控制）以及 Logprobs/Top Logprobs（对数概率输出）。
+  - 支持创建、保存和应用可复用的**采样器预设 (Sampler Presets)**。
+- 🛠️ **OpenAI 兼容的 Tool Calling**：直接集成大模型原生函数调用功能。支持配置 Tool Choice、并行工具调用开关，并可手动输入原始 Tools JSON 负载。
+- 📊 **聊天统计与自动备份**：查看单次会话内每个角色和每个回合的 Token 详细使用统计。在消息发送或重新生成完成后，在后台自动执行本地聊天 JSON 日志备份。
+- 🖼️ **媒体资产库**：上传和组织自定义背景图片、角色 Sprite 立绘以及画廊附件。支持为单个聊天会话配置特定的背景图像，并可在对话泡泡上渲染对应的角色立绘。
+- ⚡ **快捷回复与变量扩展**：快捷回复按钮支持运行时宏变量扩展（如 user, character 等），实现自动格式化和高效交互。
 - 🔮 **AI 设定提取器**：支持手动粘贴大段背景故事文本或选择分析已有对话历史，利用 AI 自动提取结构化的角色卡设定及世界观百科词条，并支持一键导入现有或新建的世界书中。
 - 📌 **故事状态与追踪**：在聊天侧边栏配置面板中动态添加、编辑和开关 6 类故事状态约束（人物状态、地点状态、事件/伏笔、角色关系、写作禁忌、风格约束），确保 AI 在生成后续剧情时严格遵循世界观现状与逻辑现状。
-- ⚙️ **自定义 API 配置**：设置自定义 API 端点（支持任何兼容 OpenAI 接口的服务）、自定义模型名称、API Key、Temperature 以及最大 Token 生成限制。
 - 🎨 **现代化自适应 UI**：
   - 采用 Material 3 设计规范与 **Dynamic Color** 动态取色（支持与系统主题色同步）。
   - 完美支持 **深色模式 (Dark Mode)** 和浅色模式。
   - **自适应布局**：在移动端（底部导航/抽屉路由）与桌面端（展开/折叠侧边栏）之间无缝切换。
-- 💾 **数据独立性与移植**：可将整个数据库（角色、世界书、聊天记录、所有配置）一键导出为单个文件，并支持在任意设备上随时导入恢复。
+- 💾 **Data 独立性与移植**：可将整个数据库（角色、世界书、聊天记录、所有配置）或配置快照一键导出为单个文件，并支持在任意设备上随时导入恢复。
 - 📡 **离线监测**：集成实时网络连接检测，在失去网络连接时提供顶部横幅警告，避免 API 请求失效。
 
 ---
@@ -93,7 +106,7 @@ Playbook 是一个基于 Flutter 开发的现代、响应式且功能丰富的�
 graph TD
     Start["1. 用户发送新消息 (Trigger SendChatMessage)"] --> InitBudget["2. 初始化 Token 预算<br/>budget = contextWindow - maxTokens"]
     
-    InitBudget --> GenSystem["3. 构建 System Prompt<br/>(支持单次会话 systemPromptOverride 或角色预设)"]
+    InitBudget --> GenSystem["3. 构建 System Prompt<br/>(支持 systemPromptOverride 或角色提示词预设)"]
     GenSystem --> SubSystemBudget["扣减预算: budget -= TokenEstimator(systemPrompt)"]
     
     SubSystemBudget --> FetchSummary{"4. 是否有对话摘要 (Summary)?"}
@@ -108,26 +121,32 @@ graph TD
     BuildStateContext --> SubStateBudget["扣减预算: budget -= TokenEstimator(statesContext)"]
     SubStateBudget --> FetchWorldBook
     
-    FetchStoryState -- 否 --> FetchWorldBook{"6. 是否关联世界书 (worldBookIds)?"}
+    FetchStoryState -- No --> FetchWorldBook{"6. 是否关联世界书 (worldBookIds)?"}
     
-    FetchWorldBook -- 是 --> ExtractRecent["获取最近 12 条消息内容拼接作为检索文本"]
-    ExtractRecent --> MatchEntries["匹配关键字 & 去重"]
-    MatchEntries --> ScoreEntries["算分排序<br/>- 始终开启词 (*, always): +1000分<br/>- 普通词: 词长与频次加权算分<br/>- 按得分与 priority 降序及名称字母排序"]
-    ScoreEntries --> LockEntries["锁定防抖机制<br/>(条目锁定 4 轮对话，防止前缀抖动以提升缓存命中率)"]
-    LockEntries --> LimitEntries["预算限制过滤<br/>- 条目数 <= 12<br/>- 总 Token <= 1200"]
-    LimitEntries --> BuildWorldContext["生成 world_context 系统消息"]
-    BuildWorldContext --> SubWbBudget["扣减预算: budget -= TokenEstimator(worldContext)"]
+    FetchWorldBook -- 是 --> ExtractRecent["根据 scan_depth 扫描最近的消息"]
+    ExtractRecent --> MatchEntries["匹配关键字与触发逻辑 (any/all)"]
+    MatchEntries --> ScoreEntries["算分、排序，并应用延迟 (delay) 与冷却 (cooldown) 过滤"]
+    ScoreEntries --> LockEntries["锁定与常驻机制<br/>(应用自定义常驻轮数 sticky、延迟与冷却)"]
+    LockEntries --> SplitPos["按插入位置拆分<br/>(历史记录前 vs. 历史记录后)"]
+    SplitPos --> AddBefore["格式化并加入“历史前”条目 (world_context)"]
+    AddBefore --> SubWbBudget["扣减预算: budget -= TokenEstimator(worldContext)"]
     SubWbBudget --> FillRecentMessages
     
     FetchWorldBook -- 否 --> FillRecentMessages["7. 反向遍历填充历史消息 (Recent Messages)"]
     
-    FillRecentMessages --> FormatSpeaker["为每条消息添加说话人前缀<br/>(如 [DM], [User], [角色名])"]
+    FillRecentMessages --> FormatSpeaker["应用正则替换规则与发言人前缀"]
     FormatSpeaker --> FitMessages{"预算 budget 是否足够?"}
     FitMessages -- 是 --> AddMessage["加入发送队列，更新 budget"]
     AddMessage --> NextMessage{"还有更早的消息?"}
     NextMessage -- 是 --> FormatSpeaker
-    NextMessage -- 否 --> OutputList
-    FitMessages -- 否 --> OutputList["8. 组装最终有序消息列表并发起 API 请求"]
+    NextMessage -- 否 --> CheckAfterWorldBook
+    FitMessages -- 否 --> CheckAfterWorldBook{"8. 是否有“历史后”世界书条目?"}
+    
+    CheckAfterWorldBook -- 是 --> AddAfter["格式化并加入“历史后”条目 (world_context_after)"]
+    AddAfter --> SubWbAfterBudget["扣减预算: budget -= TokenEstimator(worldContextAfter)"]
+    SubWbAfterBudget --> OutputList
+    
+    CheckAfterWorldBook -- No --> OutputList["9. 组装最终有序消息列表并发起 API 请求 (携带采样器控制、Logit Bias 与 Tool Calling 设置)"]
 ```
 
 ---
@@ -171,6 +190,13 @@ lib/
 - [x] **大模型提示词缓存（Prompt Caching）友好型上下文重构**：
   - [x] 调整 `BuildPrompt` 的上下文拼接顺序，将最静态的核心设定（`System`）和历史摘要（`Summary`）前置，将频繁变动的动态世界书（`World Context`）和最近聊天记录（`Recent Messages`）后置，确保长文本对话的高缓存命中率（Cache Hit Rate），降低延迟与费用。
   - [x] 引入世界书条目防抖/锁死机制，防止短轮数内频繁插拔导致前缀失效。
+- [x] **SillyTavern 兼容性与高级 LLM 调度**：
+  - [x] 完整支持 SillyTavern 角色卡（V1/V2 PNG/JSON）及世界设定导入/导出。
+  - [x] 构建带自定义头像上传的用户 Persona 身份库。
+  - [x] 升级世界书触发引擎（支持二级关键字、扫描深度、延迟、冷却、常驻轮数及插入位置控制）。
+  - [x] 提供高级采样器配置、自定义采样器预设、Logit Bias 映射和 OpenAI 兼容的工具调用。
+  - [x] 引入群聊高级调度控制（发言顺序、回合延迟、队列管理与深度 prompt 注入）。
+  - [x] 支持感应模型 Profile 的 Token 估算、正则文本替换规则、媒体资产库和聊天记录后台自动备份。
 
 ---
 
