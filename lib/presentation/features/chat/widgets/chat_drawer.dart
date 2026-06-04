@@ -21,10 +21,8 @@ class ChatDrawer extends StatefulWidget {
   final List<String> selectedCharacterIds;
   final List<Character> allAvailableCharacters;
   final Function(List<String>) onCharactersChanged;
-  final GroupChatActivationMode initialGroupChatActivationMode;
-  final Set<String> initialDisabledGroupCharacterIds;
-  final Function(GroupChatActivationMode, Set<String>)
-  onGroupChatControlChanged;
+  final GroupChatControl initialGroupChatControl;
+  final ValueChanged<GroupChatControl> onGroupChatControlChanged;
 
   final List<String> selectedWorldBookIds;
   final List<WorldBook> allAvailableWorldBooks;
@@ -49,8 +47,7 @@ class ChatDrawer extends StatefulWidget {
     required this.selectedCharacterIds,
     required this.allAvailableCharacters,
     required this.onCharactersChanged,
-    this.initialGroupChatActivationMode = GroupChatActivationMode.natural,
-    this.initialDisabledGroupCharacterIds = const {},
+    this.initialGroupChatControl = const GroupChatControl(),
     required this.onGroupChatControlChanged,
     required this.selectedWorldBookIds,
     required this.allAvailableWorldBooks,
@@ -73,8 +70,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
   late int _maxTokens;
   late String _selectedBackgroundAssetId;
   late Map<String, String> _selectedSpriteAssetIdsByCharacterId;
-  late GroupChatActivationMode _groupChatActivationMode;
-  late Set<String> _disabledGroupCharacterIds;
+  late GroupChatControl _groupChatControl;
   final _promptController = TextEditingController();
 
   @override
@@ -87,10 +83,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
     _selectedSpriteAssetIdsByCharacterId = Map<String, String>.from(
       widget.selectedSpriteAssetIdsByCharacterId,
     );
-    _groupChatActivationMode = widget.initialGroupChatActivationMode;
-    _disabledGroupCharacterIds = Set<String>.from(
-      widget.initialDisabledGroupCharacterIds,
-    );
+    _groupChatControl = widget.initialGroupChatControl;
     _promptController.text = widget.initialSystemPrompt ?? '';
   }
 
@@ -105,6 +98,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
     _selectedSpriteAssetIdsByCharacterId = Map<String, String>.from(
       widget.selectedSpriteAssetIdsByCharacterId,
     );
+    if (oldWidget.initialGroupChatControl != widget.initialGroupChatControl) {
+      _groupChatControl = widget.initialGroupChatControl;
+    }
   }
 
   @override
@@ -124,10 +120,14 @@ class _ChatDrawerState extends State<ChatDrawer> {
   }
 
   void _triggerGroupChatControlChanged() {
-    widget.onGroupChatControlChanged(
-      _groupChatActivationMode,
-      Set<String>.from(_disabledGroupCharacterIds),
-    );
+    widget.onGroupChatControlChanged(_groupChatControl);
+  }
+
+  void _updateGroupChatControl(GroupChatControl control) {
+    setState(() {
+      _groupChatControl = control;
+    });
+    _triggerGroupChatControlChanged();
   }
 
   @override
@@ -693,6 +693,11 @@ class _ChatDrawerState extends State<ChatDrawer> {
     AppLocalizations loc,
     List<Character> selectedCharacters,
   ) {
+    final queuedIds = _groupChatControl.queuedCharacterIds
+        .where(
+          (id) => selectedCharacters.any((character) => character.id == id),
+        )
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -722,17 +727,152 @@ class _ChatDrawerState extends State<ChatDrawer> {
               label: Text(loc.get('groupModeOrder')),
             ),
           ],
-          selected: {_groupChatActivationMode},
+          selected: {_groupChatControl.activationMode},
           onSelectionChanged: (selection) {
-            setState(() {
-              _groupChatActivationMode = selection.single;
-            });
-            _triggerGroupChatControlChanged();
+            _updateGroupChatControl(
+              _groupChatControl.copyWith(activationMode: selection.single),
+            );
           },
         ),
         const SizedBox(height: 8),
         Text(
-          _groupModeHelp(loc, _groupChatActivationMode),
+          _groupModeHelp(loc, _groupChatControl.activationMode),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          loc.get('groupGenerationMode'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<GroupChatGenerationMode>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(
+              value: GroupChatGenerationMode.swap,
+              icon: const Icon(Icons.swap_horiz_outlined),
+              label: Text(loc.get('groupGenerationSwap')),
+            ),
+            ButtonSegment(
+              value: GroupChatGenerationMode.append,
+              icon: const Icon(Icons.playlist_add_outlined),
+              label: Text(loc.get('groupGenerationAppend')),
+            ),
+            ButtonSegment(
+              value: GroupChatGenerationMode.appendDisabled,
+              icon: const Icon(Icons.playlist_add_check_outlined),
+              label: Text(loc.get('groupGenerationAppendDisabled')),
+            ),
+          ],
+          selected: {_groupChatControl.generationMode},
+          onSelectionChanged: (selection) {
+            _updateGroupChatControl(
+              _groupChatControl.copyWith(generationMode: selection.single),
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _groupGenerationModeHelp(loc, _groupChatControl.generationMode),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          loc
+              .get('groupAutoModeDelay')
+              .replaceAll(
+                '{value}',
+                _groupChatControl.autoModeDelaySeconds.toString(),
+              ),
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Slider(
+          min: 1,
+          max: 60,
+          divisions: 59,
+          label: _groupChatControl.autoModeDelaySeconds.toString(),
+          value: _groupChatControl.autoModeDelaySeconds.toDouble(),
+          onChanged: (value) {
+            _updateGroupChatControl(
+              _groupChatControl.copyWith(autoModeDelaySeconds: value.round()),
+            );
+          },
+        ),
+        Text(
+          loc.get('groupAutoModeDelayHelp'),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                loc.get('groupSpeakerQueue'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (queuedIds.isNotEmpty)
+              IconButton(
+                tooltip: loc.get('groupClearQueue'),
+                icon: const Icon(Icons.clear_all_outlined),
+                onPressed: () {
+                  _updateGroupChatControl(
+                    _groupChatControl.copyWith(queuedCharacterIds: const []),
+                  );
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: selectedCharacters.map((character) {
+            final queueIndex = queuedIds.indexOf(character.id);
+            final selected = queueIndex >= 0;
+            final name = character.name.trim().isEmpty
+                ? character.id
+                : character.name.trim();
+            return FilterChip(
+              avatar: selected
+                  ? CircleAvatar(
+                      child: Text(
+                        '${queueIndex + 1}',
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    )
+                  : null,
+              label: Text(name),
+              selected: selected,
+              onSelected: (value) {
+                final nextQueue = List<String>.from(queuedIds);
+                if (value) {
+                  nextQueue.add(character.id);
+                } else {
+                  nextQueue.remove(character.id);
+                }
+                _updateGroupChatControl(
+                  _groupChatControl.copyWith(queuedCharacterIds: nextQueue),
+                );
+              },
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          loc.get('groupSpeakerQueueHelp'),
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -746,7 +886,9 @@ class _ChatDrawerState extends State<ChatDrawer> {
         ),
         const SizedBox(height: 4),
         ...selectedCharacters.map((character) {
-          final isDisabled = _disabledGroupCharacterIds.contains(character.id);
+          final isDisabled = _groupChatControl.disabledCharacterIds.contains(
+            character.id,
+          );
           return CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -767,15 +909,70 @@ class _ChatDrawerState extends State<ChatDrawer> {
                   : null,
             ),
             onChanged: (value) {
-              setState(() {
-                if (value == true) {
-                  _disabledGroupCharacterIds.add(character.id);
-                } else {
-                  _disabledGroupCharacterIds.remove(character.id);
-                }
-              });
-              _triggerGroupChatControlChanged();
+              final disabledIds = Set<String>.from(
+                _groupChatControl.disabledCharacterIds,
+              );
+              if (value == true) {
+                disabledIds.add(character.id);
+              } else {
+                disabledIds.remove(character.id);
+              }
+              _updateGroupChatControl(
+                _groupChatControl.copyWith(disabledCharacterIds: disabledIds),
+              );
             },
+          );
+        }),
+        const SizedBox(height: 12),
+        Text(
+          loc.get('groupDepthPrompts'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          loc.get('groupDepthPromptsHelp'),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ...selectedCharacters.map((character) {
+          final name = character.name.trim().isEmpty
+              ? character.id
+              : character.name.trim();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: TextFormField(
+              initialValue:
+                  _groupChatControl.depthPromptsByCharacterId[character.id] ??
+                  '',
+              minLines: 1,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: loc
+                    .get('groupDepthPromptFor')
+                    .replaceAll('{name}', name),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (value) {
+                final prompts = Map<String, String>.from(
+                  _groupChatControl.depthPromptsByCharacterId,
+                );
+                final trimmed = value.trim();
+                if (trimmed.isEmpty) {
+                  prompts.remove(character.id);
+                } else {
+                  prompts[character.id] = trimmed;
+                }
+                _groupChatControl = _groupChatControl.copyWith(
+                  depthPromptsByCharacterId: prompts,
+                );
+                _triggerGroupChatControlChanged();
+              },
+            ),
           );
         }),
       ],
@@ -787,6 +984,19 @@ class _ChatDrawerState extends State<ChatDrawer> {
       GroupChatActivationMode.natural => loc.get('groupModeNaturalHelp'),
       GroupChatActivationMode.list => loc.get('groupModeListHelp'),
       GroupChatActivationMode.order => loc.get('groupModeOrderHelp'),
+    };
+  }
+
+  String _groupGenerationModeHelp(
+    AppLocalizations loc,
+    GroupChatGenerationMode mode,
+  ) {
+    return switch (mode) {
+      GroupChatGenerationMode.swap => loc.get('groupGenerationSwapHelp'),
+      GroupChatGenerationMode.append => loc.get('groupGenerationAppendHelp'),
+      GroupChatGenerationMode.appendDisabled => loc.get(
+        'groupGenerationAppendDisabledHelp',
+      ),
     };
   }
 

@@ -97,6 +97,13 @@ class UpdateChatSpriteAsset extends ChatEvent {
   List<Object?> get props => [characterId, assetId];
 }
 
+class UpdateChatGroupControl extends ChatEvent {
+  final GroupChatControl groupChatControl;
+  UpdateChatGroupControl(this.groupChatControl);
+  @override
+  List<Object?> get props => [groupChatControl];
+}
+
 class AddStoryState extends ChatEvent {
   final StoryStateCategory category;
   final String? targetId;

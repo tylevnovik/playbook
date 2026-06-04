@@ -247,7 +247,13 @@ void main() {
                 speakerNames: const {'char1': 'Mira', 'char2': 'Noel'},
                 groupChatControl: const GroupChatControl(
                   activationMode: GroupChatActivationMode.list,
+                  generationMode: GroupChatGenerationMode.appendDisabled,
                   disabledCharacterIds: {'char2'},
+                  autoModeDelaySeconds: 9,
+                  queuedCharacterIds: ['char1'],
+                  depthPromptsByCharacterId: {
+                    'char1': 'Keep watch over the harbor.',
+                  },
                 ),
               ),
             )
@@ -257,6 +263,10 @@ void main() {
     expect(exported['members'], ['char1', 'char2']);
     expect(exported['disabled_members'], ['char2']);
     expect(exported['activation_strategy'], 1);
+    expect(exported['generation_mode'], 2);
+    expect(exported['auto_mode_delay'], 9);
+    expect(exported['group_queue'], ['char1']);
+    expect(exported['group_depth_prompts']['char1'], contains('Keep watch'));
     expect(exported['chat_id'], 'group-chat');
     expect(exported['playbook']['type'], 'playbook_sillytavern_group');
     expect(exported['playbook']['world_book_ids'], ['wb1']);
@@ -264,6 +274,10 @@ void main() {
     expect(
       exported['playbook']['group_chat_control']['activation_mode'],
       'list',
+    );
+    expect(
+      exported['playbook']['group_chat_control']['generation_mode'],
+      'appendDisabled',
     );
   });
 
@@ -499,10 +513,14 @@ void main() {
         'id': 'st-group',
         'name': 'ST Harbor Crew',
         'members': ['avatar-a.png', 'avatar-b.png'],
-        'disabled_members': ['avatar-b.png'],
+        'disabled_members': ['char2'],
         'chat_id': 'chat-a',
         'chats': ['chat-a'],
         'activation_strategy': 1,
+        'generation_mode': 1,
+        'auto_mode_delay': 11,
+        'group_queue': ['char2', 'char1'],
+        'group_depth_prompts': {'char1': 'Call out nautical inconsistencies.'},
         'playbook': {
           'title': 'Harbor Crew',
           'summary': 'Restored from Playbook metadata.',
@@ -522,6 +540,32 @@ void main() {
                 (chat) => chat.summary,
                 'summary',
                 'Restored from Playbook metadata.',
+              )
+              .having(
+                (chat) => chat.groupChatControl.activationMode,
+                'activation mode',
+                GroupChatActivationMode.list,
+              )
+              .having(
+                (chat) => chat.groupChatControl.generationMode,
+                'generation mode',
+                GroupChatGenerationMode.append,
+              )
+              .having(
+                (chat) => chat.groupChatControl.autoModeDelaySeconds,
+                'auto delay',
+                11,
+              )
+              .having(
+                (chat) => chat.groupChatControl.queuedCharacterIds,
+                'queue',
+                ['char2', 'char1'],
+              )
+              .having(
+                (chat) =>
+                    chat.groupChatControl.depthPromptsByCharacterId['char1'],
+                'depth prompt',
+                contains('nautical'),
               ),
         ),
       ),

@@ -124,12 +124,13 @@ class ChatSessionExportService {
   Future<String> exportSillyTavernGroup(
     String chatId, {
     Map<String, String> speakerNames = const {},
-    GroupChatControl groupChatControl = const GroupChatControl(),
+    GroupChatControl? groupChatControl,
   }) async {
     final chatResult = await _chatRepository.getChat(chatId);
     final chat = chatResult.getOrElse(
       () => throw const FormatException('Chat not found'),
     );
+    final effectiveGroupChatControl = groupChatControl ?? chat.groupChatControl;
     final groupName = chat.title?.trim().isNotEmpty == true
         ? chat.title!.trim()
         : _groupNameFromMembers(chat.characterIds, speakerNames);
@@ -138,15 +139,21 @@ class ChatSessionExportService {
       'id': chat.id,
       'name': groupName,
       'members': chat.characterIds,
-      'disabled_members': groupChatControl.disabledCharacterIds.toList(),
+      'disabled_members': effectiveGroupChatControl.disabledCharacterIds
+          .toList(),
       'chat_id': chat.id,
       'chats': [chat.id],
       'activation_strategy': _sillyTavernActivationStrategy(
-        groupChatControl.activationMode,
+        effectiveGroupChatControl.activationMode,
       ),
-      'generation_mode': 0,
+      'generation_mode': _sillyTavernGenerationMode(
+        effectiveGroupChatControl.generationMode,
+      ),
       'allow_self_responses': false,
-      'auto_mode_delay': 5,
+      'auto_mode_delay': effectiveGroupChatControl.autoModeDelaySeconds,
+      'group_queue': effectiveGroupChatControl.queuedCharacterIds,
+      'group_depth_prompts':
+          effectiveGroupChatControl.depthPromptsByCharacterId,
       'generation_mode_join_prefix': '',
       'generation_mode_join_suffix': '',
       'playbook': {
@@ -161,11 +168,7 @@ class ChatSessionExportService {
             if (speakerNames[id]?.trim().isNotEmpty ?? false)
               id: speakerNames[id]!.trim(),
         },
-        'group_chat_control': {
-          'activation_mode': groupChatControl.activationMode.name,
-          'disabled_character_ids': groupChatControl.disabledCharacterIds
-              .toList(),
-        },
+        'group_chat_control': effectiveGroupChatControl.toJson(),
         'exported_at': DateTime.now().toIso8601String(),
       },
     };
@@ -208,6 +211,9 @@ class ChatSessionExportService {
       chat.copyWith(
         title: _readString(chatMap['title']),
         summary: _readString(chatMap['summary']),
+        groupChatControl: GroupChatControl.fromJson(
+          chatMap['group_chat_control'],
+        ),
         updatedAt: DateTime.now(),
       ),
     );
@@ -265,6 +271,7 @@ class ChatSessionExportService {
       'summary': chat.summary,
       'character_ids': chat.characterIds,
       'world_book_ids': chat.worldBookIds,
+      'group_chat_control': chat.groupChatControl.toJson(),
       'created_at': chat.createdAt.toIso8601String(),
       'updated_at': chat.updatedAt.toIso8601String(),
     };
@@ -527,10 +534,15 @@ class ChatSessionExportService {
         _readString(playbook['summary']) ??
         _readString(payload['scenario']) ??
         'Imported from SillyTavern group JSON.';
+    final groupChatControl = _readSillyTavernGroupChatControl(
+      payload,
+      playbook,
+    );
     await _chatRepository.updateChat(
       chat.copyWith(
         title: title,
         summary: importedSummary,
+        groupChatControl: groupChatControl,
         updatedAt: DateTime.now(),
       ),
     );
@@ -543,7 +555,9 @@ class ChatSessionExportService {
         (payload.containsKey('chat_id') ||
             payload.containsKey('chats') ||
             payload.containsKey('disabled_members') ||
-            payload.containsKey('activation_strategy'));
+            payload.containsKey('activation_strategy') ||
+            payload.containsKey('generation_mode') ||
+            payload.containsKey('auto_mode_delay'));
   }
 
   Map<String, dynamic> _readPlaybookExtra(Map<String, dynamic> record) {
@@ -626,6 +640,57 @@ class ChatSessionExportService {
     };
   }
 
+  int _sillyTavernGenerationMode(GroupChatGenerationMode mode) {
+    return switch (mode) {
+      GroupChatGenerationMode.swap => 0,
+      GroupChatGenerationMode.append => 1,
+      GroupChatGenerationMode.appendDisabled => 2,
+    };
+  }
+
+  GroupChatControl _readSillyTavernGroupChatControl(
+    Map<String, dynamic> payload,
+    Map<String, dynamic> playbook,
+  ) {
+    final playbookControl = playbook['group_chat_control'];
+    if (playbookControl is Map) {
+      return GroupChatControl.fromJson(playbookControl);
+    }
+
+    return GroupChatControl(
+      activationMode: _readSillyTavernActivationMode(
+        _readInt(payload['activation_strategy']),
+      ),
+      generationMode: _readSillyTavernGenerationMode(
+        _readInt(payload['generation_mode']),
+      ),
+      disabledCharacterIds: _readStringList(
+        payload['disabled_members'],
+      ).toSet(),
+      autoModeDelaySeconds:
+          _readInt(payload['auto_mode_delay']) ??
+          GroupChatControl.defaultAutoModeDelaySeconds,
+      queuedCharacterIds: _readStringList(payload['group_queue']),
+      depthPromptsByCharacterId: _readStringMap(payload['group_depth_prompts']),
+    );
+  }
+
+  GroupChatActivationMode _readSillyTavernActivationMode(int? value) {
+    return switch (value) {
+      1 => GroupChatActivationMode.list,
+      2 => GroupChatActivationMode.order,
+      _ => GroupChatActivationMode.natural,
+    };
+  }
+
+  GroupChatGenerationMode _readSillyTavernGenerationMode(int? value) {
+    return switch (value) {
+      1 => GroupChatGenerationMode.append,
+      2 => GroupChatGenerationMode.appendDisabled,
+      _ => GroupChatGenerationMode.swap,
+    };
+  }
+
   List<String> _readStringList(Object? value) {
     if (value is List) {
       return value
@@ -634,6 +699,19 @@ class ChatSessionExportService {
           .toList();
     }
     return const [];
+  }
+
+  Map<String, String> _readStringMap(Object? value) {
+    if (value is! Map) return const {};
+    final result = <String, String>{};
+    value.forEach((key, rawValue) {
+      final id = key.toString().trim();
+      final text = rawValue.toString().trim();
+      if (id.isNotEmpty && text.isNotEmpty) {
+        result[id] = text;
+      }
+    });
+    return result;
   }
 
   String? _readString(Object? value) {

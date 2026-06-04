@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import '../../domain/entities/chat.dart';
+import '../../domain/entities/group_chat_control.dart';
 
 class ChatModel {
   static Chat fromMap(Map<String, dynamic> map) {
@@ -12,6 +15,7 @@ class ChatModel {
           : [],
       title: map['title'] as String?,
       summary: map['summary'] as String?,
+      groupChatControl: _groupChatControlFromMap(map['group_chat_control']),
       createdAt: DateTime.parse(map['created_at'] as String),
       updatedAt: DateTime.parse(map['updated_at'] as String),
     );
@@ -24,8 +28,20 @@ class ChatModel {
       'world_book_ids': chat.worldBookIds,
       'title': chat.title,
       'summary': chat.summary,
+      'group_chat_control': jsonEncode(chat.groupChatControl.toJson()),
       'created_at': chat.createdAt.toIso8601String(),
       'updated_at': chat.updatedAt.toIso8601String(),
     };
+  }
+
+  static GroupChatControl _groupChatControlFromMap(Object? value) {
+    if (value is! String || value.trim().isEmpty) {
+      return const GroupChatControl();
+    }
+    try {
+      return GroupChatControl.fromJson(jsonDecode(value));
+    } catch (_) {
+      return const GroupChatControl();
+    }
   }
 }

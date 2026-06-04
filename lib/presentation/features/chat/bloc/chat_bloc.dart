@@ -50,6 +50,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<UpdateChatWorldBooks>(_onUpdateChatWorldBooks);
     on<UpdateChatBackgroundAsset>(_onUpdateChatBackgroundAsset);
     on<UpdateChatSpriteAsset>(_onUpdateChatSpriteAsset);
+    on<UpdateChatGroupControl>(_onUpdateChatGroupControl);
     on<AddStoryState>(_onAddStoryState);
     on<UpdateStoryStateEvent>(_onUpdateStoryState);
     on<DeleteStoryStateEvent>(_onDeleteStoryState);
@@ -396,6 +397,41 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
             emit,
           );
         },
+      );
+    }
+  }
+
+  Future<void> _onUpdateChatGroupControl(
+    UpdateChatGroupControl event,
+    Emitter<ChatState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is ChatLoaded) {
+      final validCharacterIds = currentState.chat.characterIds.toSet();
+      final sanitizedControl = event.groupChatControl.copyWith(
+        disabledCharacterIds: event.groupChatControl.disabledCharacterIds
+            .where(validCharacterIds.contains)
+            .toSet(),
+        queuedCharacterIds: event.groupChatControl.queuedCharacterIds
+            .where(validCharacterIds.contains)
+            .toList(),
+        depthPromptsByCharacterId: Map.fromEntries(
+          event.groupChatControl.depthPromptsByCharacterId.entries.where(
+            (entry) =>
+                validCharacterIds.contains(entry.key) &&
+                entry.value.trim().isNotEmpty,
+          ),
+        ),
+      );
+      final updatedChat = currentState.chat.copyWith(
+        groupChatControl: sanitizedControl,
+        updatedAt: DateTime.now(),
+      );
+      final updateResult = await manageChat.repository.updateChat(updatedChat);
+      await updateResult.fold(
+        (failure) async =>
+            emit(currentState.copyWith(generationError: failure.message)),
+        (_) async => emit(currentState.copyWith(chat: updatedChat)),
       );
     }
   }

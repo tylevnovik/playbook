@@ -52,10 +52,14 @@ class DatabaseService {
         final hasSummary = chatsTableInfo.any(
           (column) => column['name'] == 'summary',
         );
+        final hasGroupChatControl = chatsTableInfo.any(
+          (column) => column['name'] == 'group_chat_control',
+        );
         final preservedColumns = [
           'id',
           if (hasTitle) 'title',
           if (hasSummary) 'summary',
+          if (hasGroupChatControl) 'group_chat_control',
           'created_at',
           'updated_at',
         ];
@@ -66,6 +70,7 @@ class DatabaseService {
             id TEXT PRIMARY KEY,
             title TEXT,
             summary TEXT,
+            group_chat_control TEXT DEFAULT '{}',
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
           )
@@ -122,6 +127,7 @@ class DatabaseService {
         id TEXT PRIMARY KEY,
         title TEXT,
         summary TEXT,
+        group_chat_control TEXT DEFAULT '{}',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )
@@ -284,6 +290,7 @@ class DatabaseService {
             id TEXT PRIMARY KEY,
             title TEXT,
             summary TEXT,
+            group_chat_control TEXT DEFAULT '{}',
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
           )
@@ -449,6 +456,18 @@ class DatabaseService {
       if (!hasMetadata) {
         await db.execute(
           "ALTER TABLE world_book_entries ADD COLUMN metadata TEXT DEFAULT '{}'",
+        );
+      }
+    }
+
+    if (oldVersion < 7) {
+      final tableInfo = await db.rawQuery('PRAGMA table_info(chats)');
+      final hasGroupChatControl = tableInfo.any(
+        (column) => column['name'] == 'group_chat_control',
+      );
+      if (!hasGroupChatControl) {
+        await db.execute(
+          "ALTER TABLE chats ADD COLUMN group_chat_control TEXT DEFAULT '{}'",
         );
       }
     }

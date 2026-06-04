@@ -56,11 +56,10 @@ class _ChatPageState extends State<ChatPage> {
   int _maxTokens = 1000;
   String? _systemPromptOverride;
   bool _sessionSettingsTouched = false;
-  GroupChatActivationMode _groupChatActivationMode =
-      GroupChatActivationMode.natural;
-  Set<String> _disabledGroupCharacterIds = const {};
+  GroupChatControl _groupChatControl = const GroupChatControl();
   String? _lastObservedChatId;
   String? _lastObservedChatTitle;
+  String? _lastSyncedGroupControlChatId;
   bool _hasObservedLoadedChat = false;
 
   void _scrollToBottom() {
@@ -103,10 +102,13 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   GroupChatControl _currentGroupChatControl() {
-    return GroupChatControl(
-      activationMode: _groupChatActivationMode,
-      disabledCharacterIds: _disabledGroupCharacterIds,
-    );
+    return _groupChatControl;
+  }
+
+  void _syncGroupChatControlFromLoadedState(ChatLoaded state) {
+    if (_lastSyncedGroupControlChatId == state.chat.id) return;
+    _groupChatControl = state.chat.groupChatControl;
+    _lastSyncedGroupControlChatId = state.chat.id;
   }
 
   Future<void> _exportChatSession(
@@ -384,6 +386,7 @@ class _ChatPageState extends State<ChatPage> {
       child: BlocConsumer<ChatBloc, ChatState>(
         listener: (context, state) {
           if (state is ChatLoaded) {
+            _syncGroupChatControlFromLoadedState(state);
             _refreshHomeListWhenTitleChanges(context, state);
             WidgetsBinding.instance.addPostFrameCallback(
               (_) => _scrollToBottom(),
@@ -438,6 +441,7 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     if (state is ChatLoaded) {
+      _syncGroupChatControlFromLoadedState(state);
       final messages = state.messages;
 
       return Scaffold(
@@ -503,13 +507,12 @@ class _ChatPageState extends State<ChatPage> {
           onCharactersChanged: (newIds) {
             context.read<ChatBloc>().add(UpdateChatCharacters(newIds));
           },
-          initialGroupChatActivationMode: _groupChatActivationMode,
-          initialDisabledGroupCharacterIds: _disabledGroupCharacterIds,
-          onGroupChatControlChanged: (mode, disabledIds) {
+          initialGroupChatControl: _groupChatControl,
+          onGroupChatControlChanged: (control) {
             setState(() {
-              _groupChatActivationMode = mode;
-              _disabledGroupCharacterIds = disabledIds;
+              _groupChatControl = control;
             });
+            context.read<ChatBloc>().add(UpdateChatGroupControl(control));
           },
           selectedWorldBookIds: state.chat.worldBookIds,
           allAvailableWorldBooks: state.allAvailableWorldBooks,
@@ -572,6 +575,7 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     if (state is ChatLoaded) {
+      _syncGroupChatControlFromLoadedState(state);
       final messages = state.messages;
 
       return Row(
@@ -647,13 +651,12 @@ class _ChatPageState extends State<ChatPage> {
                 onCharactersChanged: (newIds) {
                   context.read<ChatBloc>().add(UpdateChatCharacters(newIds));
                 },
-                initialGroupChatActivationMode: _groupChatActivationMode,
-                initialDisabledGroupCharacterIds: _disabledGroupCharacterIds,
-                onGroupChatControlChanged: (mode, disabledIds) {
+                initialGroupChatControl: _groupChatControl,
+                onGroupChatControlChanged: (control) {
                   setState(() {
-                    _groupChatActivationMode = mode;
-                    _disabledGroupCharacterIds = disabledIds;
+                    _groupChatControl = control;
                   });
+                  context.read<ChatBloc>().add(UpdateChatGroupControl(control));
                 },
                 selectedWorldBookIds: state.chat.worldBookIds,
                 allAvailableWorldBooks: state.allAvailableWorldBooks,

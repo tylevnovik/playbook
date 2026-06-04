@@ -454,6 +454,81 @@ void main() {
     },
   );
 
+  test(
+    'buildPrompt includes advanced group chat scheduling directives',
+    () async {
+      final firstCharacter = Character(
+        id: 'char1',
+        name: 'Carter',
+        avatarPath: '',
+        description: 'A suspicious investigator.',
+        greeting: 'Keep your eyes open.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final secondCharacter = Character(
+        id: 'char2',
+        name: 'Mira',
+        avatarPath: '',
+        description: 'An occult chemist.',
+        greeting: 'The reagent is ready.',
+        tags: const [],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      const config = LlmConfig(
+        providerType: LlmProviderType.openai,
+        apiKey: 'api-key',
+        baseUrl: 'base-url',
+        model: 'model',
+        contextWindow: 4000,
+        maxTokens: 1000,
+        temperature: 0.7,
+      );
+
+      when(
+        () => mockStoryStateRepository.getActiveStoryStates(any()),
+      ).thenAnswer((_) async => const Right([]));
+
+      final result = await buildPrompt(
+        chatId: 'chat1',
+        activeCharacter: null,
+        allCharacters: [firstCharacter, secondCharacter],
+        worldBookIds: const [],
+        messages: const [],
+        config: config,
+        groupChatControl: const GroupChatControl(
+          activationMode: GroupChatActivationMode.order,
+          generationMode: GroupChatGenerationMode.appendDisabled,
+          autoModeDelaySeconds: 12,
+          queuedCharacterIds: ['char2', 'char1'],
+          depthPromptsByCharacterId: {
+            'char1': 'Notice contradictions before speaking.',
+          },
+        ),
+      );
+
+      result.fold((failure) => fail('Should not return failure'), (
+        promptMessages,
+      ) {
+        final systemMsg = promptMessages.firstWhere((m) => m.id == 'system');
+        expect(systemMsg.content, contains('Use order activation'));
+        expect(
+          systemMsg.content,
+          contains('Use append-disabled generation mode'),
+        );
+        expect(systemMsg.content, contains('Auto mode delay: use a 12s'));
+        expect(systemMsg.content, contains('Queued speakers: Mira -> Carter.'));
+        expect(
+          systemMsg.content,
+          contains('Depth prompt for Carter: Notice contradictions'),
+        );
+      });
+    },
+  );
+
   test('buildPrompt supports a chat with no bound characters', () async {
     const config = LlmConfig(
       providerType: LlmProviderType.openai,
