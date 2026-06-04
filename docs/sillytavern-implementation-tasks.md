@@ -227,3 +227,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Update focused provider payload tests for OpenAI-compatible top_k emission.
 - [x] Run focused tests, analyze, full tests, and debug builds for this batch.
 - [x] Commit this OpenAI-compatible top_k batch before continuing the roadmap.
+
+## Batch 28: Chat Stats and Auto Backups
+
+- [x] Add chat-session statistics with per-role and per-turn token usage summaries.
+- [x] Add a Playbook auto-backup chat JSON payload that includes stats and remains importable.
+- [x] Write native automatic chat backups after completed send/regenerate flows, with web no-op behavior.
+- [x] Expose chat stats and auto-backup export actions in the chat UI.
+- [x] Add focused stats/backup tests and run verification.
+- [x] Commit this chat stats/auto-backup batch before continuing the roadmap.
