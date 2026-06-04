@@ -280,3 +280,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Show multi-profile token counts in the Prompt Preview dialog.
 - [x] Add focused tokenizer estimate tests and run verification.
 - [x] Commit this tokenizer profile batch before continuing the roadmap.
+
+## Batch 34: OpenAI-Compatible Tool Calling Controls
+
+- [x] Add tool choice, parallel tool calls, and raw tools JSON controls to provider profiles.
+- [x] Persist tool-calling controls and thread them into active LLM config.
+- [x] Emit valid OpenAI-compatible tools/tool_choice/parallel_tool_calls payload fields.
+- [x] Add settings UI for editing tool-calling controls.
+- [x] Add focused persistence and payload tests, then run verification.
+- [x] Commit this tool-calling batch before continuing the roadmap.
