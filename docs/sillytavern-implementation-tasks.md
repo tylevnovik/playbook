@@ -219,3 +219,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add focused persistence and payload tests for the new provider controls.
 - [x] Run focused tests, analyze, full tests, and debug builds for this batch.
 - [x] Commit this provider reasoning/logprobs batch before continuing the roadmap.
+
+## Batch 27: OpenAI-Compatible Top K
+
+- [x] Emit top_k for OpenAI-compatible provider payloads when configured.
+- [x] Expose Top K for OpenAI-compatible provider profiles.
+- [x] Update focused provider payload tests for OpenAI-compatible top_k emission.
+- [x] Run focused tests, analyze, full tests, and debug builds for this batch.
+- [x] Commit this OpenAI-compatible top_k batch before continuing the roadmap.
