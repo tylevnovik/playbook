@@ -24,6 +24,9 @@ class LlmConfig extends Equatable {
   final bool? logprobs;
   final int? topLogprobs;
   final String? reasoningEffort;
+  final String? toolChoice;
+  final bool? parallelToolCalls;
+  final String? toolsJson;
 
   const LlmConfig({
     this.providerId,
@@ -47,6 +50,9 @@ class LlmConfig extends Equatable {
     this.logprobs,
     this.topLogprobs,
     this.reasoningEffort,
+    this.toolChoice,
+    this.parallelToolCalls,
+    this.toolsJson,
   });
 
   LlmConfig copyWith({
@@ -71,6 +77,9 @@ class LlmConfig extends Equatable {
     bool? logprobs,
     int? topLogprobs,
     String? reasoningEffort,
+    String? toolChoice,
+    bool? parallelToolCalls,
+    String? toolsJson,
   }) {
     return LlmConfig(
       providerId: providerId ?? this.providerId,
@@ -94,6 +103,9 @@ class LlmConfig extends Equatable {
       logprobs: logprobs ?? this.logprobs,
       topLogprobs: topLogprobs ?? this.topLogprobs,
       reasoningEffort: reasoningEffort ?? this.reasoningEffort,
+      toolChoice: toolChoice ?? this.toolChoice,
+      parallelToolCalls: parallelToolCalls ?? this.parallelToolCalls,
+      toolsJson: toolsJson ?? this.toolsJson,
     );
   }
 
@@ -120,6 +132,9 @@ class LlmConfig extends Equatable {
     logprobs,
     topLogprobs,
     reasoningEffort,
+    toolChoice,
+    parallelToolCalls,
+    toolsJson,
   ];
 }
 
@@ -145,6 +160,9 @@ class LlmProviderProfile extends Equatable {
   final bool? logprobs;
   final int? topLogprobs;
   final String? reasoningEffort;
+  final String? toolChoice;
+  final bool? parallelToolCalls;
+  final String? toolsJson;
 
   const LlmProviderProfile({
     required this.id,
@@ -168,6 +186,9 @@ class LlmProviderProfile extends Equatable {
     this.logprobs,
     this.topLogprobs,
     this.reasoningEffort,
+    this.toolChoice,
+    this.parallelToolCalls,
+    this.toolsJson,
   });
 
   LlmConfig toConfig() {
@@ -192,6 +213,9 @@ class LlmProviderProfile extends Equatable {
       logprobs: logprobs,
       topLogprobs: topLogprobs,
       reasoningEffort: reasoningEffort,
+      toolChoice: toolChoice,
+      parallelToolCalls: parallelToolCalls,
+      toolsJson: toolsJson,
     );
   }
 
@@ -217,6 +241,9 @@ class LlmProviderProfile extends Equatable {
     bool? logprobs,
     int? topLogprobs,
     String? reasoningEffort,
+    String? toolChoice,
+    bool? parallelToolCalls,
+    String? toolsJson,
   }) {
     return LlmProviderProfile(
       id: id ?? this.id,
@@ -240,6 +267,9 @@ class LlmProviderProfile extends Equatable {
       logprobs: logprobs ?? this.logprobs,
       topLogprobs: topLogprobs ?? this.topLogprobs,
       reasoningEffort: reasoningEffort ?? this.reasoningEffort,
+      toolChoice: toolChoice ?? this.toolChoice,
+      parallelToolCalls: parallelToolCalls ?? this.parallelToolCalls,
+      toolsJson: toolsJson ?? this.toolsJson,
     );
   }
 
@@ -266,6 +296,9 @@ class LlmProviderProfile extends Equatable {
       'logprobs': logprobs,
       'top_logprobs': topLogprobs,
       'reasoning_effort': reasoningEffort,
+      'tool_choice': toolChoice,
+      'parallel_tool_calls': parallelToolCalls,
+      'tools_json': toolsJson,
     };
   }
 
@@ -298,6 +331,9 @@ class LlmProviderProfile extends Equatable {
       logprobs: _readBool(json['logprobs']),
       topLogprobs: _readInt(json['top_logprobs']),
       reasoningEffort: _readReasoningEffort(json['reasoning_effort']),
+      toolChoice: _readToolChoice(json['tool_choice']),
+      parallelToolCalls: _readBool(json['parallel_tool_calls']),
+      toolsJson: _readString(json['tools_json']),
     );
   }
 
@@ -324,6 +360,9 @@ class LlmProviderProfile extends Equatable {
     logprobs,
     topLogprobs,
     reasoningEffort,
+    toolChoice,
+    parallelToolCalls,
+    toolsJson,
   ];
 }
 
@@ -359,6 +398,21 @@ String? _readReasoningEffort(Object? value) {
     return normalized;
   }
   return null;
+}
+
+String? _readToolChoice(Object? value) {
+  if (value is! String) return null;
+  final normalized = value.toLowerCase().trim();
+  if (['auto', 'none', 'required'].contains(normalized)) {
+    return normalized;
+  }
+  return null;
+}
+
+String? _readString(Object? value) {
+  if (value is! String) return null;
+  final trimmed = value.trim();
+  return trimmed.isEmpty ? null : trimmed;
 }
 
 Map<String, double> _readLogitBias(Object? value) {

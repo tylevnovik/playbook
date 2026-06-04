@@ -247,4 +247,66 @@ void main() {
     expect(gemini['generationConfig']['topP'], 0.9);
     expect(gemini['generationConfig']['topK'], 40);
   });
+
+  test('OpenAI payloads include valid tool-calling controls', () {
+    final toolConfig = config.copyWith(
+      toolChoice: 'required',
+      parallelToolCalls: false,
+      toolsJson:
+          '[{"type":"function","function":{"name":"lookup","description":"Lookup","parameters":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}}]',
+    );
+    final messages = [
+      Message(
+        id: 'user1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'lookup this',
+        createdAt: DateTime(2026),
+      ),
+    ];
+
+    final openAi = buildOpenAiChatRequest(
+      messages: messages,
+      config: toolConfig,
+    );
+    final tools = openAi['tools'] as List;
+    final function = tools.single['function'] as Map;
+
+    expect(openAi['tool_choice'], 'required');
+    expect(openAi['parallel_tool_calls'], isFalse);
+    expect(function['name'], 'lookup');
+    expect(function['parameters']['properties']['query']['type'], 'string');
+  });
+
+  test('OpenAI payloads ignore invalid tools JSON safely', () {
+    final messages = [
+      Message(
+        id: 'user1',
+        chatId: 'chat1',
+        role: MessageRole.user,
+        content: 'hello',
+        createdAt: DateTime(2026),
+      ),
+    ];
+
+    final invalidTools = buildOpenAiChatRequest(
+      messages: messages,
+      config: config.copyWith(
+        toolChoice: 'required',
+        parallelToolCalls: true,
+        toolsJson: '{not-json}',
+      ),
+    );
+
+    expect(invalidTools.containsKey('tools'), isFalse);
+    expect(invalidTools.containsKey('tool_choice'), isFalse);
+    expect(invalidTools.containsKey('parallel_tool_calls'), isFalse);
+
+    final disabledTools = buildOpenAiChatRequest(
+      messages: messages,
+      config: config.copyWith(toolChoice: 'none'),
+    );
+    expect(disabledTools['tool_choice'], 'none');
+    expect(disabledTools.containsKey('tools'), isFalse);
+  });
 }

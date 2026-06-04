@@ -201,6 +201,10 @@ void main() {
       logprobs: true,
       topLogprobs: 5,
       reasoningEffort: 'medium',
+      toolChoice: 'required',
+      parallelToolCalls: false,
+      toolsJson:
+          '[{"type":"function","function":{"name":"lookup","description":"Lookup","parameters":{"type":"object","properties":{}}}}]',
     );
 
     await repository.saveProviderProfiles(const [profile]);
@@ -226,6 +230,12 @@ void main() {
     expect(restored.toConfig().logprobs, isTrue);
     expect(restored.toConfig().topLogprobs, 5);
     expect(restored.toConfig().reasoningEffort, 'medium');
+    expect(restored.toolChoice, 'required');
+    expect(restored.parallelToolCalls, isFalse);
+    expect(restored.toolsJson, contains('"name":"lookup"'));
+    expect(restored.toConfig().toolChoice, 'required');
+    expect(restored.toConfig().parallelToolCalls, isFalse);
+    expect(restored.toConfig().toolsJson, contains('"name":"lookup"'));
     expect(
       prefs.getString(AppConstants.keyProviderProfiles),
       contains('repetition_penalty'),
@@ -233,6 +243,10 @@ void main() {
     expect(
       prefs.getString(AppConstants.keyProviderProfiles),
       contains('reasoning_effort'),
+    );
+    expect(
+      prefs.getString(AppConstants.keyProviderProfiles),
+      contains('parallel_tool_calls'),
     );
   });
 

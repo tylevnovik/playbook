@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../domain/entities/llm_config.dart';
 import '../../../domain/entities/message.dart';
 
@@ -7,7 +9,12 @@ Map<String, dynamic> buildOpenAiChatRequest({
   List<MessageAttachment>? attachments,
   bool stream = false,
 }) {
-  return {
+  final tools = _parseOpenAiTools(config.toolsJson);
+  final toolChoice = _openAiToolChoice(
+    config.toolChoice,
+    hasTools: tools != null,
+  );
+  final request = <String, dynamic>{
     'model': config.model,
     'messages': formatOpenAiMessages(messages, attachments),
     'temperature': config.temperature,
@@ -31,6 +38,43 @@ Map<String, dynamic> buildOpenAiChatRequest({
     if (config.stopStrings.isNotEmpty) 'stop': config.stopStrings,
     if (stream) 'stream': true,
   };
+  if (tools != null) {
+    request['tools'] = tools;
+  }
+  if (toolChoice != null) {
+    request['tool_choice'] = toolChoice;
+  }
+  if (tools != null && config.parallelToolCalls != null) {
+    request['parallel_tool_calls'] = config.parallelToolCalls;
+  }
+  return request;
+}
+
+List<Map<String, dynamic>>? _parseOpenAiTools(String? toolsJson) {
+  final trimmed = toolsJson?.trim();
+  if (trimmed == null || trimmed.isEmpty) return null;
+
+  try {
+    final decoded = jsonDecode(trimmed);
+    if (decoded is! List || decoded.isEmpty) return null;
+    final tools = [
+      for (final item in decoded)
+        if (item is Map) Map<String, dynamic>.from(item),
+    ];
+    return tools.isEmpty ? null : tools;
+  } on FormatException {
+    return null;
+  }
+}
+
+String? _openAiToolChoice(String? toolChoice, {required bool hasTools}) {
+  final normalized = toolChoice?.toLowerCase().trim();
+  if (normalized == null || normalized.isEmpty) return null;
+  if (normalized == 'none') return 'none';
+  if (hasTools && (normalized == 'auto' || normalized == 'required')) {
+    return normalized;
+  }
+  return null;
 }
 
 List<Map<String, dynamic>> formatOpenAiMessages(

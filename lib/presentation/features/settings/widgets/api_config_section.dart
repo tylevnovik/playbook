@@ -238,8 +238,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   late final TextEditingController _seedController;
   late final TextEditingController _logitBiasController;
   late final TextEditingController _topLogprobsController;
+  late final TextEditingController _toolsJsonController;
   late bool _logprobsEnabled;
   late String _reasoningEffort;
+  late String _toolChoice;
+  late String _parallelToolCallsMode;
   String? _selectedSamplerPresetId;
 
   @override
@@ -279,8 +282,15 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _topLogprobsController = TextEditingController(
       text: _formatOptional(widget.profile.topLogprobs),
     );
+    _toolsJsonController = TextEditingController(
+      text: widget.profile.toolsJson ?? '',
+    );
     _logprobsEnabled = widget.profile.logprobs ?? false;
     _reasoningEffort = widget.profile.reasoningEffort ?? '';
+    _toolChoice = widget.profile.toolChoice ?? '';
+    _parallelToolCallsMode = _formatNullableBool(
+      widget.profile.parallelToolCalls,
+    );
   }
 
   @override
@@ -318,8 +328,13 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       _topLogprobsController,
       _formatOptional(widget.profile.topLogprobs),
     );
+    _syncController(_toolsJsonController, widget.profile.toolsJson ?? '');
     _logprobsEnabled = widget.profile.logprobs ?? false;
     _reasoningEffort = widget.profile.reasoningEffort ?? '';
+    _toolChoice = widget.profile.toolChoice ?? '';
+    _parallelToolCallsMode = _formatNullableBool(
+      widget.profile.parallelToolCalls,
+    );
   }
 
   @override
@@ -338,6 +353,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     _seedController.dispose();
     _logitBiasController.dispose();
     _topLogprobsController.dispose();
+    _toolsJsonController.dispose();
     super.dispose();
   }
 
@@ -712,6 +728,89 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                   widget.onSaveProvider(_currentProfile());
                 },
               ),
+              const SizedBox(height: 12),
+              Text(
+                loc.get('toolCallingControls'),
+                style: theme.textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey('tool_choice_${profile.id}_$_toolChoice'),
+                initialValue: _toolChoice.isEmpty ? 'default' : _toolChoice,
+                decoration: InputDecoration(labelText: loc.get('toolChoice')),
+                items: [
+                  DropdownMenuItem(
+                    value: 'default',
+                    child: Text(loc.get('providerDefault')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'auto',
+                    child: Text(loc.get('toolChoiceAuto')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'none',
+                    child: Text(loc.get('toolChoiceNone')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'required',
+                    child: Text(loc.get('toolChoiceRequired')),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    _toolChoice = value == null || value == 'default'
+                        ? ''
+                        : value;
+                  });
+                  widget.onSaveProvider(_currentProfile());
+                },
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey(
+                  'parallel_tool_calls_${profile.id}_$_parallelToolCallsMode',
+                ),
+                initialValue: _parallelToolCallsMode.isEmpty
+                    ? 'default'
+                    : _parallelToolCallsMode,
+                decoration: InputDecoration(
+                  labelText: loc.get('parallelToolCalls'),
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'default',
+                    child: Text(loc.get('providerDefault')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'true',
+                    child: Text(loc.get('enabled')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'false',
+                    child: Text(loc.get('disabled')),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    _parallelToolCallsMode = value == null || value == 'default'
+                        ? ''
+                        : value;
+                  });
+                  widget.onSaveProvider(_currentProfile());
+                },
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: ValueKey('tools_json_${profile.id}'),
+                controller: _toolsJsonController,
+                minLines: 3,
+                maxLines: 8,
+                decoration: InputDecoration(
+                  labelText: loc.get('toolsJson'),
+                  hintText: loc.get('toolsJsonHint'),
+                ),
+                onChanged: (_) => widget.onSaveProvider(_currentProfile()),
+              ),
             ],
             const SizedBox(height: 12),
             Wrap(
@@ -924,6 +1023,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       reasoningEffort: _reasoningEffort.trim().isEmpty
           ? null
           : _reasoningEffort,
+      toolChoice: _toolChoice.trim().isEmpty ? null : _toolChoice,
+      parallelToolCalls: _parseNullableBool(_parallelToolCallsMode),
+      toolsJson: _toolsJsonController.text.trim().isEmpty
+          ? null
+          : _toolsJsonController.text.trim(),
     );
   }
 
@@ -1030,6 +1134,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
 
   String _formatOptional(Object? value) => value?.toString() ?? '';
 
+  String _formatNullableBool(bool? value) {
+    if (value == null) return '';
+    return value ? 'true' : 'false';
+  }
+
   String _formatLogitBias(Map<String, double> value) {
     final entries = value.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
@@ -1046,6 +1155,14 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return null;
     return int.tryParse(trimmed);
+  }
+
+  bool? _parseNullableBool(String value) {
+    final trimmed = value.trim().toLowerCase();
+    if (trimmed.isEmpty) return null;
+    if (trimmed == 'true') return true;
+    if (trimmed == 'false') return false;
+    return null;
   }
 
   Map<String, double> _parseLogitBias(String value) {
