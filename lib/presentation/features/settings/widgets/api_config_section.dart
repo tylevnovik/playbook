@@ -333,9 +333,6 @@ class _ProviderEditorState extends State<_ProviderEditor> {
     final responseTokens = ApiDiagnosticsService.fallbackResponseTokens(
       profile.providerType,
     );
-    final supportsTopK =
-        profile.providerType == LlmProviderType.anthropic ||
-        profile.providerType == LlmProviderType.gemini;
     final supportsOpenAiSampler = switch (profile.providerType) {
       LlmProviderType.openai ||
       LlmProviderType.mimo ||
@@ -343,6 +340,10 @@ class _ProviderEditorState extends State<_ProviderEditor> {
       LlmProviderType.deepseek => true,
       LlmProviderType.anthropic || LlmProviderType.gemini => false,
     };
+    final supportsTopK =
+        supportsOpenAiSampler ||
+        profile.providerType == LlmProviderType.anthropic ||
+        profile.providerType == LlmProviderType.gemini;
     final catalogEntries = diagnostics.modelCatalog.isNotEmpty
         ? diagnostics.modelCatalog
         : widget.modelCatalogSnapshot?.entries ?? const <ModelCatalogEntry>[];

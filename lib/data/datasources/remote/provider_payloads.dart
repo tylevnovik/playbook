@@ -13,6 +13,7 @@ Map<String, dynamic> buildOpenAiChatRequest({
     'temperature': config.temperature,
     'max_tokens': config.maxTokens,
     if (config.topP != null) 'top_p': config.topP,
+    if (config.topK != null) 'top_k': config.topK,
     if (config.minP != null) 'min_p': config.minP,
     if (config.frequencyPenalty != null)
       'frequency_penalty': config.frequencyPenalty,

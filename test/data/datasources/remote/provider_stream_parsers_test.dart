@@ -224,7 +224,7 @@ void main() {
     expect(openAi['logprobs'], isTrue);
     expect(openAi['top_logprobs'], 5);
     expect(openAi['reasoning_effort'], 'medium');
-    expect(openAi.containsKey('top_k'), isFalse);
+    expect(openAi['top_k'], 40);
 
     final anthropic = buildAnthropicMessagesRequest(
       messages: messages,
