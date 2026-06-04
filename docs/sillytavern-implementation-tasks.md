@@ -263,3 +263,12 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Include replacement rules in settings snapshots/backups.
 - [x] Add focused replacement and prompt tests, then run verification.
 - [x] Commit this regex replacement batch before continuing the roadmap.
+
+## Batch 32: Group Chat Advanced Scheduling Metadata
+
+- [x] Add group generation mode, auto delay, queue, and depth prompt controls to the group chat control model.
+- [x] Thread advanced group controls through chat page, drawer, prompt preview, send, regenerate, and export paths.
+- [x] Import/export SillyTavern group scheduling metadata without losing existing group compatibility.
+- [x] Add drawer UI for generation mode, auto delay, queue order, and depth prompt text.
+- [x] Add focused group prompt and group file compatibility tests, then run verification.
+- [x] Commit this advanced group scheduling batch before continuing the roadmap.
