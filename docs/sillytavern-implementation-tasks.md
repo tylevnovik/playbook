@@ -272,3 +272,11 @@ Scope: track incremental implementation batches from `docs/sillytavern-gap-analy
 - [x] Add drawer UI for generation mode, auto delay, queue order, and depth prompt text.
 - [x] Add focused group prompt and group file compatibility tests, then run verification.
 - [x] Commit this advanced group scheduling batch before continuing the roadmap.
+
+## Batch 33: Tokenizer Profile Estimates
+
+- [x] Add provider/model-aware tokenizer profiles to the token estimator.
+- [x] Return active and comparison token estimates from Prompt Preview.
+- [x] Show multi-profile token counts in the Prompt Preview dialog.
+- [x] Add focused tokenizer estimate tests and run verification.
+- [x] Commit this tokenizer profile batch before continuing the roadmap.
