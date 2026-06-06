@@ -1,11 +1,33 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:playbook/data/datasources/local/database_service.dart';
 
+import '../../../helpers/database_test_utils.dart';
+
 void main() {
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+  late TestDatabaseScope testDatabase;
+
+  setUpAll(() async {
+    testDatabase = await TestDatabaseScope.create('database_migration');
+  });
+
+  tearDownAll(() async {
+    await testDatabase.dispose();
+  });
+
+  setUp(() async {
+    await testDatabase.reset();
+  });
+
+  tearDown(() async {
+    await testDatabase.reset();
+  });
+
+  test('close does not create a database when unopened', () async {
+    await DatabaseService.close();
+
+    expect(await File(testDatabase.path).exists(), isFalse);
   });
 
   test('Database contains correct tables and columns', () async {

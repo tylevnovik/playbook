@@ -1,31 +1,30 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart' as p;
-import 'package:playbook/core/constants/app_constants.dart';
 import 'package:playbook/data/datasources/local/database_service.dart';
 import 'package:playbook/data/datasources/local/world_book_dao.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../../helpers/database_test_utils.dart';
 
 void main() {
+  late TestDatabaseScope testDatabase;
   late WorldBookDao dao;
 
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+  setUpAll(() async {
+    testDatabase = await TestDatabaseScope.create('world_book_dao');
+  });
+
+  tearDownAll(() async {
+    await testDatabase.dispose();
   });
 
   setUp(() async {
     dao = WorldBookDao();
-    await DatabaseService.close();
-    final dbPath = p.join(await getDatabasesPath(), AppConstants.dbName);
-    await deleteDatabase(dbPath);
+    await testDatabase.reset();
   });
 
   tearDown(() async {
-    await DatabaseService.close();
-    final dbPath = p.join(await getDatabasesPath(), AppConstants.dbName);
-    await deleteDatabase(dbPath);
+    await testDatabase.reset();
   });
 
   test('matchEntries supports always-on and exclusion keywords', () async {
