@@ -10,16 +10,17 @@ Use Flutter stable 3.44.0 (Dart 3.12.0) to match the release workflow. The appli
 
 ```sh
 flutter pub get --enforce-lockfile
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
 flutter analyze
 flutter test
 ```
 
-With a connected Android device, use `flutter devices` and `flutter run -d <device-id>`. To run in Chrome use `flutter run -d chrome`. Release builds can be made separately.
+With a connected Android device, use `flutter devices` and `flutter run -d <device-id>`. For the web client, use Python 3 to run `python scripts/prepare-web.py` before `flutter run -d chrome` or a release build. This compiles the SQLite worker and verifies the SHA-256 of the matching WebAssembly module. Both files must be served alongside `index.html`.
 
 ```sh
 flutter build apk --release
-flutter build web --release
+python scripts/prepare-web.py
+flutter build web --release --no-web-resources-cdn
 ```
 
 The APK is written under `build/app/outputs/flutter-apk/` and the web bundle under `build/web/`. The previous Flutter Windows runner remains in `windows/` for maintaining old installations. The Windows release job builds the Rust workspace.
@@ -48,4 +49,4 @@ The [interop test](../test/interop/native_exchange.dart) creates a temporary Flu
 
 ## 中文说明
 
-Android 与 Web 仍使用现有 Flutter 工程。先安装 Flutter 3.44.0 稳定版，保留仓库中的 `pubspec.lock`，按上面顺序获取依赖、运行代码生成和测试。Android 构建另需 Java 17 与 Android SDK。旧版 Windows 工程保留用于维护存量安装，Windows 新版从仓库根目录运行 `.\run-playbook.ps1`。两种客户端的数据目录相互独立，迁移前请保留原件并参阅[中文迁移指南](native-guide.zh-CN.md)。
+Android 与 Web 仍使用现有 Flutter 工程。先安装 Flutter 3.44.0 稳定版，保留仓库中的 `pubspec.lock`，按上面顺序获取依赖、运行代码生成和测试。Android 构建另需 Java 17 与 Android SDK。Web 调试或构建前，用 Python 3 运行 `python scripts/prepare-web.py` 生成数据库组件，部署时保留 `sqflite_sw.js` 和 `sqlite3.wasm`。旧版 Windows 工程保留用于维护存量安装，Windows 新版从仓库根目录运行 `.\run-playbook.ps1`。两种客户端的数据目录相互独立，迁移前请保留原件并参阅[中文迁移指南](native-guide.zh-CN.md)。
