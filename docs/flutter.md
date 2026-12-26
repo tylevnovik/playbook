@@ -6,10 +6,10 @@ Android and web retain the Flutter application under `lib/`. Shared Dart feature
 
 ## Build
 
-Use the Flutter stable channel with a Dart SDK satisfying [pubspec.yaml](../pubspec.yaml). For Android, install the Android SDK and Java 17. From the repository root run the following.
+Use Flutter stable 3.44.0 (Dart 3.12.0) to match the release workflow. The application checks in [pubspec.lock](../pubspec.lock) so that checks, Android and web builds resolve the same packages. For Android, install the Android SDK and Java 17. From the repository root run the following.
 
 ```sh
-flutter pub get
+flutter pub get --enforce-lockfile
 dart run build_runner build --delete-conflicting-outputs
 flutter analyze
 flutter test
@@ -48,4 +48,4 @@ The [interop test](../test/interop/native_exchange.dart) creates a temporary Flu
 
 ## 中文说明
 
-Android 与 Web 仍使用现有 Flutter 工程。先安装匹配 `pubspec.yaml` 的 Flutter 稳定版，按上面顺序获取依赖、运行代码生成和测试。Android 构建另需 Java 17 与 Android SDK。旧版 Windows 工程保留用于维护存量安装，Windows 新版从仓库根目录运行 `.\run-playbook.ps1`。两种客户端的数据目录相互独立，迁移前请保留原件并参阅[中文迁移指南](native-guide.zh-CN.md)。
+Android 与 Web 仍使用现有 Flutter 工程。先安装 Flutter 3.44.0 稳定版，保留仓库中的 `pubspec.lock`，按上面顺序获取依赖、运行代码生成和测试。Android 构建另需 Java 17 与 Android SDK。旧版 Windows 工程保留用于维护存量安装，Windows 新版从仓库根目录运行 `.\run-playbook.ps1`。两种客户端的数据目录相互独立，迁移前请保留原件并参阅[中文迁移指南](native-guide.zh-CN.md)。
