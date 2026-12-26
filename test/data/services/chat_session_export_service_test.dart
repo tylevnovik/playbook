@@ -216,7 +216,10 @@ void main() {
       expect(lines, hasLength(3));
       expect(lines[0]['user_name'], 'Rogue');
       expect(lines[0]['character_name'], 'Mira');
-      expect(lines[0]['chat_metadata']['playbook']['title'], 'Harbor Scene');
+      final metadata = lines[0]['chat_metadata']['playbook'];
+      expect(metadata['title'], 'Harbor Scene');
+      expect(metadata['member_names'], {'char1': 'Mira'});
+      expect(metadata['group_chat_control'], chat.groupChatControl.toJson());
       expect(lines[1]['name'], 'Rogue');
       expect(lines[1]['is_user'], isTrue);
       expect(lines[2]['name'], 'Mira');

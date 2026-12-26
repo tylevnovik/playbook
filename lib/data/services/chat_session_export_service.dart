@@ -104,6 +104,11 @@ class ChatSessionExportService {
             'summary': chat.summary,
             'character_ids': chat.characterIds,
             'world_book_ids': chat.worldBookIds,
+            'group_chat_control': chat.groupChatControl.toJson(),
+            'member_names': {
+              for (final id in chat.characterIds)
+                if (speakerNames[id] != null) id: speakerNames[id],
+            },
           },
         },
       },
@@ -419,16 +424,17 @@ class ChatSessionExportService {
   Future<String> _importSillyTavernJsonlPayload(
     _SillyTavernJsonlPayload payload,
   ) async {
-    final createResult = await _chatRepository.createChat(
-      characterIds: const [],
-    );
-    final chat = createResult.getOrElse(
-      () => throw const FormatException('Unable to create imported chat'),
-    );
     final playbookMetadata = payload.metadata['playbook'];
     final playbookMap = playbookMetadata is Map
         ? Map<String, dynamic>.from(playbookMetadata)
         : const <String, dynamic>{};
+    final createResult = await _chatRepository.createChat(
+      characterIds: _readStringList(playbookMap['character_ids']),
+      worldBookIds: _readStringList(playbookMap['world_book_ids']),
+    );
+    final chat = createResult.getOrElse(
+      () => throw const FormatException('Unable to create imported chat'),
+    );
     final title =
         _readString(playbookMap['title']) ??
         _readString(payload.metadata['title']) ??
@@ -438,7 +444,14 @@ class ChatSessionExportService {
         _readString(playbookMap['summary']) ??
         'Imported from SillyTavern JSONL.';
     await _chatRepository.updateChat(
-      chat.copyWith(title: title, summary: summary, updatedAt: DateTime.now()),
+      chat.copyWith(
+        title: title,
+        summary: summary,
+        groupChatControl: GroupChatControl.fromJson(
+          playbookMap['group_chat_control'],
+        ),
+        updatedAt: DateTime.now(),
+      ),
     );
 
     final idMap = <String, String>{};

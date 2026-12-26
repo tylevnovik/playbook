@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/playbook-core", "crates/playbook-desktop"]
+exclude = ["reference_repos"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+tempfile = "3"
+async-channel = "2"
+
+[patch.crates-io]
+gpui_renderer_d3d11 = { git = "https://github.com/tylevnovik/gpui-liquid-glass", rev = "d88e73e0a045a394570ee2d20610269c8d9faa45" }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = "debuginfo"
+opt-level = 2

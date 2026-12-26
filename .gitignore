@@ -92,3 +92,8 @@ dist/
 
 # E2E test tools
 /tool/
+
+# Rust desktop
+/target/
+*.db-wal
+*.db-shm

@@ -1,0 +1,26 @@
+[package]
+name = "playbook-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Playbook library, prompt engine, streaming and interchange"
+
+[dependencies]
+anyhow.workspace = true
+async-channel.workspace = true
+base64.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+uuid = { version = "1", features = ["v4"] }
+regex = "1"
+rusqlite = { version = "0.44", features = ["bundled", "backup"] }
+png = "0.18"
+crc32fast = "1"
+reqwest = { version = "0.12", default-features = false, features = ["native-tls","json","stream","gzip","socks"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync","macros"] }
+futures-util = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Security_Cryptography", "Win32_System_Memory"] }

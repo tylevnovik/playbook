@@ -1,0 +1,4 @@
+# Keep the embedded Windows defaults byte-stable across Git checkouts.
+# The context templates are included verbatim in the prompt prefix.
+*.txt text eol=crlf
+*.json text eol=crlf

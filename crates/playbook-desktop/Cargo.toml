@@ -1,0 +1,28 @@
+[package]
+name = "playbook"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Playbook native Windows studio"
+
+[features]
+capture = ["gpui-liquid-glass/capture"]
+
+[dependencies]
+playbook-core = { path = "../playbook-core" }
+anyhow.workspace = true
+async-channel.workspace = true
+base64.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+gpui-liquid-glass = { git = "https://github.com/tylevnovik/gpui-liquid-glass", rev = "d88e73e0a045a394570ee2d20610269c8d9faa45", default-features = false, features = ["serde"] }
+image = { version = "0.25", default-features = false, features = ["jpeg","png","webp","gif","bmp"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_System_Console", "Win32_UI_WindowsAndMessaging", "Win32_Networking_WinInet"] }
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+resvg = { version = "0.49", default-features = false }
